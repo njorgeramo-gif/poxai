@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PoxAI - Iniciar Sesión</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-logo">
+                <h1>POX<span style="-webkit-text-fill-color: var(--neon-purple)">AI</span></h1>
+                <p class="subtitle">[ SISTEMA DE ACCESO ]</p>
+            </div>
+
+            <div id="errorMsg" class="error-msg"></div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Usuario</label>
+                    <input type="text" id="username" placeholder="Tu nombre de usuario" required>
+                </div>
+                <div class="form-group">
+                    <label>Contraseña</label>
+                    <input type="password" id="password" placeholder="Tu contraseña" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">
+                    ⚡ INICIAR SESIÓN
+                </button>
+            </form>
+
+            <div class="login-links">
+                <span style="color: var(--text-muted); font-size: 0.85rem;">Contacta al administrador para obtener tu cuenta</span>
+                <br><br>
+                <a href="index.html" style="color: var(--text-muted)">← Volver al inicio</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Limpiar datos de sesión anterior al llegar al login
+        // (si llega por redirección de 401 o por "Cerrar Sesión")
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('expired') === '1') {
+            localStorage.removeItem('poxai_token');
+            localStorage.removeItem('poxai_user');
+        }
+        // Si ya tiene token válido, redirigir
+        if (localStorage.getItem('poxai_token') && !urlParams.get('expired')) {
+            window.location.href = 'dashboard.html';
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const errorMsg = document.getElementById('errorMsg');
+            errorMsg.style.display = 'none';
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    errorMsg.textContent = data.detail || 'Error al iniciar sesión';
+                    errorMsg.style.display = 'block';
+                    return;
+                }
+
+                localStorage.setItem('poxai_token', data.token);
+                localStorage.setItem('poxai_user', JSON.stringify(data.user));
+                window.location.href = 'dashboard.html';
+            } catch (err) {
+                errorMsg.textContent = 'Error de conexión con el servidor';
+                errorMsg.style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>

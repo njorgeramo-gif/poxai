@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PoxAI - Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- WELCOME OVERLAY -->
+    <div id="welcomeOverlay" class="welcome-overlay">
+        <div id="welcomeText" class="welcome-text"></div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- MOBILE MENU -->
+    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1>POX<span style="-webkit-text-fill-color: var(--neon-purple)">AI</span></h1>
+                <div class="user-info" id="userInfo">Cargando...</div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">Principal</div>
+                <div class="nav-item active" onclick="showSection('dashboard')" data-section="dashboard">
+                    <span class="icon">📊</span> Dashboard
+                </div>
+
+                <div class="nav-section">Servicios</div>
+                <div class="nav-item" onclick="showSection('smm')" data-section="smm">
+                    <span class="icon">🛒</span> SMM Panel
+                </div>
+                <div class="nav-item" onclick="showSection('orders')" data-section="orders">
+                    <span class="icon">📋</span> Mis Pedidos
+                </div>
+
+                <div class="nav-section">Mi Farm</div>
+                <div class="nav-item" onclick="showSection('farm')" data-section="farm">
+                    <span class="icon">📱</span> Dispositivos
+                </div>
+
+                <div class="nav-section">Marketplace</div>
+                <div class="nav-item" onclick="showSection('marketplace')" data-section="marketplace">
+                    <span class="icon">🔗</span> BoxPhone
+                </div>
+
+                <div class="nav-section">Comunidad</div>
+                <div class="nav-item" onclick="showSection('chat')" data-section="chat">
+                    <span class="icon">💬</span> Chat en Tiempo Real
+                    <span class="chat-online-badge" id="chatBadge" style="display:none">0</span>
+                </div>
+
+                <div class="nav-section">Cuenta</div>
+                <div class="nav-item" onclick="showSection('api')" data-section="api">
+                    <span class="icon">🔑</span> API Key
+                </div>
+                <div class="nav-item" onclick="showSection('transactions')" data-section="transactions">
+                    <span class="icon">💰</span> Transacciones
+                </div>
+
+                <!-- ADMIN -->
+                <div id="adminNav" style="display:none">
+                    <div class="nav-section">Admin</div>
+                    <div class="nav-item" onclick="showSection('admin-users')" data-section="admin-users">
+                        <span class="icon">👥</span> Usuarios
+                    </div>
+                    <div class="nav-item" onclick="showSection('admin-orders')" data-section="admin-orders">
+                        <span class="icon">📦</span> Todos los Pedidos
+                    </div>
+                    <div class="nav-item" onclick="showSection('admin-services')" data-section="admin-services">
+                        <span class="icon">⚙️</span> Servicios
+                    </div>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="balance-display">
+                    <div class="balance-label">Tu Saldo</div>
+                    <div class="balance-amount" id="balanceAmount">$0.00</div>
+                </div>
+                <div class="logout-btn" onclick="logout()">
+                    🚪 Cerrar Sesión
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- ==================== DASHBOARD ==================== -->
+            <div class="section active" id="section-dashboard">
+                <div class="page-header">
+                    <h2 class="page-title">📊 Dashboard</h2>
+                </div>
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card cyan">
+                        <div class="stat-label">Pedidos</div>
+                        <div class="stat-value" id="statOrders">0</div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="stat-label">Dispositivos</div>
+                        <div class="stat-value" id="statDevices">0</div>
+                    </div>
+                    <div class="stat-card purple">
+                        <div class="stat-label">Marketplace</div>
+                        <div class="stat-value" id="statListings">0</div>
+                    </div>
+                    <div class="stat-card orange">
+                        <div class="stat-label">Saldo</div>
+                        <div class="stat-value" id="statBalance">$0</div>
+                    </div>
+                </div>
+
+                <!-- Recent orders -->
+                <div class="table-container">
+                    <div class="table-header">
+                        <span class="table-title">Pedidos Recientes</span>
+                    </div>
+                    <table>
+                        <thead><tr>
+                            <th>ID</th><th>Servicio</th><th>Cantidad</th><th>Total</th><th>Estado</th><th>Fecha</th>
+                        </tr></thead>
+                        <tbody id="recentOrdersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== SMM PANEL ==================== -->
+            <div class="section" id="section-smm">
+                <div class="page-header">
+                    <h2 class="page-title">🛒 SMM Panel</h2>
+                    <span class="badge badge-orange" style="font-size:14px; padding:8px 16px;">🚧 En Preparación</span>
+                </div>
+
+                <div class="preparation-banner">
+                    <div class="prep-icon">🔧</div>
+                    <h3>Servicios en Preparación</h3>
+                    <p>Estamos configurando los servicios SMM. Próximamente podrás comprar seguidores, likes, vistas y más para todas las plataformas.</p>
+                </div>
+
+                <div class="filter-tabs" id="platformFilters">
+                    <div class="filter-tab active" onclick="filterServices('all')">Todos</div>
+                    <div class="filter-tab" onclick="filterServices('instagram')">📸 Instagram</div>
+                    <div class="filter-tab" onclick="filterServices('tiktok')">🎵 TikTok</div>
+                    <div class="filter-tab" onclick="filterServices('facebook')">👤 Facebook</div>
+                    <div class="filter-tab" onclick="filterServices('youtube')">▶️ YouTube</div>
+                    <div class="filter-tab" onclick="filterServices('twitter')">🐦 Twitter/X</div>
+                    <div class="filter-tab" onclick="filterServices('telegram')">✈️ Telegram</div>
+                </div>
+
+                <div class="services-grid" id="servicesGrid"></div>
+            </div>
+
+            <!-- ==================== MIS PEDIDOS ==================== -->
+            <div class="section" id="section-orders">
+                <div class="page-header">
+                    <h2 class="page-title">📋 Mis Pedidos</h2>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr>
+                            <th>ID</th><th>Servicio</th><th>Plataforma</th><th>URL</th><th>Cantidad</th><th>Total</th><th>Progreso</th><th>Estado</th><th>Fecha</th>
+                        </tr></thead>
+                        <tbody id="ordersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== MI FARM ==================== -->
+            <div class="section" id="section-farm">
+                <div class="page-header">
+                    <h2 class="page-title">📱 Mi Farm</h2>
+                    <button class="btn btn-primary btn-sm" onclick="openModal('addDeviceModal')">+ Agregar Dispositivo</button>
+                </div>
+
+                <div class="api-key-box">
+                    <span style="color: var(--text-muted); font-size: 13px;">Tu API Key:</span>
+                    <code id="apiKeyDisplay">Cargando...</code>
+                    <button class="btn btn-sm btn-primary" onclick="copyApiKey()">📋 Copiar</button>
+                </div>
+
+                <div class="devices-grid" id="devicesGrid"></div>
+            </div>
+
+            <!-- ==================== MARKETPLACE ==================== -->
+            <div class="section" id="section-marketplace">
+                <div class="page-header">
+                    <h2 class="page-title">🔗 Marketplace BoxPhone</h2>
+                </div>
+
+                <div class="tab-bar">
+                    <div class="tab-item active" onclick="showMarketplaceTab('browse')">🔍 Explorar</div>
+                    <div class="tab-item" onclick="showMarketplaceTab('my-listings')">📱 Mis Publicaciones</div>
+                    <div class="tab-item" onclick="showMarketplaceTab('my-rentals')">📦 Mis Alquileres</div>
+                </div>
+
+                <div id="mp-browse">
+                    <div class="marketplace-grid" id="marketplaceGrid"></div>
+                </div>
+
+                <div id="mp-my-listings" style="display:none">
+                    <button class="btn btn-purple btn-sm" onclick="openModal('createListingModal')" style="margin-bottom:15px">+ Publicar Dispositivo</button>
+                    <div id="myListingsGrid" class="marketplace-grid"></div>
+                </div>
+
+                <div id="mp-my-rentals" style="display:none">
+                    <div class="table-container">
+                        <table>
+                            <thead><tr><th>Dispositivo</th><th>Costo</th><th>Estado</th><th>Inicio</th></tr></thead>
+                            <tbody id="myRentalsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== API KEY ==================== -->
+            <div class="section" id="section-api">
+                <div class="page-header">
+                    <h2 class="page-title">🔑 API Key</h2>
+                </div>
+
+                <div class="api-key-box" style="margin-bottom: 25px;">
+                    <code id="apiKeyFull" style="font-size: 16px;">Cargando...</code>
+                    <button class="btn btn-sm btn-primary" onclick="copyApiKey()">📋 Copiar</button>
+                </div>
+
+                <div class="table-container" style="padding: 25px;">
+                    <h3 class="table-title" style="margin-bottom: 15px;">📖 Documentación API</h3>
+                    <div style="font-family: 'Share Tech Mono', monospace; font-size: 13px; line-height: 2; color: var(--text-secondary);">
+                        <p><span style="color: var(--neon-green)">GET</span> <span style="color: var(--neon-cyan)">/api/v1/services?api_key=TU_KEY</span> — Lista de servicios</p>
+                        <p><span style="color: var(--neon-orange)">POST</span> <span style="color: var(--neon-cyan)">/api/v1/order?api_key=TU_KEY&service_id=1&target_url=URL&quantity=1000</span> — Crear pedido</p>
+                        <p><span style="color: var(--neon-green)">GET</span> <span style="color: var(--neon-cyan)">/api/v1/order/{id}?api_key=TU_KEY</span> — Estado del pedido</p>
+                        <p><span style="color: var(--neon-green)">GET</span> <span style="color: var(--neon-cyan)">/api/v1/balance?api_key=TU_KEY</span> — Consultar saldo</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== TRANSACCIONES ==================== -->
+            <!-- ==================== CHAT EN TIEMPO REAL ==================== -->
+            <div class="section" id="section-chat">
+                <div class="page-header">
+                    <h2 class="page-title">💬 Chat en Tiempo Real</h2>
+                    <div class="chat-status">
+                        <span class="online-dot"></span>
+                        <span id="onlineCount">0</span> usuarios en línea
+                    </div>
+                </div>
+                <div class="chat-container">
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="chat-welcome">
+                            <p>🔌 Conectando al chat...</p>
+                        </div>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" id="chatInput" placeholder="Escribe un mensaje..." maxlength="500" onkeydown="if(event.key==='Enter')sendChat()">
+                        <button class="btn btn-primary" onclick="sendChat()">Enviar ⚡</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== TRANSACCIONES ==================== -->
+            <div class="section" id="section-transactions">
+                <div class="page-header">
+                    <h2 class="page-title">💰 Transacciones</h2>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>ID</th><th>Tipo</th><th>Monto</th><th>Descripción</th><th>Saldo</th><th>Fecha</th></tr></thead>
+                        <tbody id="transactionsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== ADMIN: USUARIOS ==================== -->
+            <div class="section" id="section-admin-users">
+                <div class="page-header">
+                    <h2 class="page-title">👥 Usuarios</h2>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn btn-primary btn-sm" onclick="openModal('createUserModal')">+ Crear Usuario</button>
+                        <button class="btn btn-green btn-sm" onclick="openModal('addBalanceModal')">💰 Agregar Saldo</button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>ID</th><th>Usuario</th><th>Email</th><th>Rol</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="adminUsersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== ADMIN: PEDIDOS ==================== -->
+            <div class="section" id="section-admin-orders">
+                <div class="page-header">
+                    <h2 class="page-title">📦 Todos los Pedidos</h2>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>ID</th><th>Usuario</th><th>Servicio</th><th>URL</th><th>Cant</th><th>Total</th><th>Progreso</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="adminOrdersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== ADMIN: SERVICIOS ==================== -->
+            <div class="section" id="section-admin-services">
+                <div class="page-header">
+                    <h2 class="page-title">⚙️ Gestionar Servicios</h2>
+                    <button class="btn btn-primary btn-sm" onclick="openModal('createServiceModal')">+ Nuevo Servicio</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>ID</th><th>Nombre</th><th>Plataforma</th><th>Categoría</th><th>$/1000</th><th>Min</th><th>Max</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="adminServicesTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Order Modal -->
+    <div class="modal-overlay" id="orderModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('orderModal')">&times;</button>
+            <h3 class="modal-title">🛒 Nuevo Pedido</h3>
+            <div id="orderServiceInfo"></div>
+            <form onsubmit="submitOrder(event)">
+                <input type="hidden" id="orderServiceId">
+                <div class="form-group">
+                    <label>URL del perfil/post</label>
+                    <input type="url" id="orderUrl" placeholder="https://instagram.com/usuario" required>
+                </div>
+                <div class="form-group">
+                    <label>Cantidad</label>
+                    <input type="number" id="orderQuantity" placeholder="1000" required>
+                </div>
+                <div style="margin-bottom:15px; font-family: 'Orbitron', monospace; font-size: 14px;">
+                    Total: <span id="orderTotal" style="color: var(--neon-green)">$0.00</span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Confirmar Pedido</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Device Modal -->
+    <div class="modal-overlay" id="addDeviceModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('addDeviceModal')">&times;</button>
+            <h3 class="modal-title">📱 Agregar Dispositivo</h3>
+            <form onsubmit="submitDevice(event)">
+                <div class="form-group">
+                    <label>Nombre</label>
+                    <input type="text" id="deviceName" placeholder="Phone-01" required>
+                </div>
+                <div class="form-group">
+                    <label>Modelo</label>
+                    <input type="text" id="deviceModel" placeholder="Samsung S8" >
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Agregar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Listing Modal -->
+    <div class="modal-overlay" id="createListingModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('createListingModal')">&times;</button>
+            <h3 class="modal-title">🔗 Publicar en Marketplace</h3>
+            <form onsubmit="submitListing(event)">
+                <div class="form-group">
+                    <label>Dispositivo</label>
+                    <select id="listingDevice" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Título</label>
+                    <input type="text" id="listingTitle" placeholder="Samsung S8 - Farm Ready" required>
+                </div>
+                <div class="form-group">
+                    <label>Descripción</label>
+                    <textarea id="listingDesc" rows="3" placeholder="Descripción del dispositivo..."></textarea>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <div class="form-group" style="flex:1">
+                        <label>Precio/Hora ($)</label>
+                        <input type="number" step="0.01" id="listingPriceHour" placeholder="0.50" required>
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>Precio/Día ($)</label>
+                        <input type="number" step="0.01" id="listingPriceDay" placeholder="5.00" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Plataformas soportadas</label>
+                    <input type="text" id="listingPlatforms" placeholder="instagram, tiktok, facebook">
+                </div>
+                <button type="submit" class="btn btn-purple btn-block">Publicar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Rent Modal -->
+    <div class="modal-overlay" id="rentModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('rentModal')">&times;</button>
+            <h3 class="modal-title">📦 Alquilar BoxPhone</h3>
+            <div id="rentInfo"></div>
+            <form onsubmit="submitRent(event)">
+                <input type="hidden" id="rentListingId">
+                <div class="form-group">
+                    <label>Horas de alquiler</label>
+                    <input type="number" id="rentHours" placeholder="1" min="1" value="1" required>
+                </div>
+                <div style="margin-bottom:15px; font-family: 'Orbitron', monospace; font-size: 14px;">
+                    Total: <span id="rentTotal" style="color: var(--neon-green)">$0.00</span>
+                </div>
+                <button type="submit" class="btn btn-purple btn-block">Confirmar Alquiler</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin: Create User Modal -->
+    <div class="modal-overlay" id="createUserModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('createUserModal')">&times;</button>
+            <h3 class="modal-title">👤 Crear Usuario</h3>
+            <form onsubmit="submitCreateUser(event)">
+                <div class="form-group">
+                    <label>Usuario</label>
+                    <input type="text" id="newUsername" required>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="newEmail" required>
+                </div>
+                <div class="form-group">
+                    <label>Contraseña</label>
+                    <input type="password" id="newPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>Rol</label>
+                    <select id="newRole">
+                        <option value="user">Usuario</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Crear</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin: Add Balance Modal -->
+    <div class="modal-overlay" id="addBalanceModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('addBalanceModal')">&times;</button>
+            <h3 class="modal-title">💰 Agregar Saldo</h3>
+            <form onsubmit="submitAddBalance(event)">
+                <div class="form-group">
+                    <label>ID de Usuario</label>
+                    <input type="number" id="balanceUserId" required>
+                </div>
+                <div class="form-group">
+                    <label>Monto ($)</label>
+                    <input type="number" step="0.01" id="balanceAmount" required>
+                </div>
+                <div class="form-group">
+                    <label>Descripción</label>
+                    <input type="text" id="balanceDesc" value="Recarga de saldo">
+                </div>
+                <button type="submit" class="btn btn-green btn-block">Agregar Saldo</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin: Create Service Modal -->
+    <div class="modal-overlay" id="createServiceModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('createServiceModal')">&times;</button>
+            <h3 class="modal-title">⚙️ Nuevo Servicio</h3>
+            <form onsubmit="submitCreateService(event)">
+                <div class="form-group">
+                    <label>Nombre</label>
+                    <input type="text" id="svcName" placeholder="Seguidores Instagram" required>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <div class="form-group" style="flex:1">
+                        <label>Plataforma</label>
+                        <select id="svcPlatform" required>
+                            <option value="instagram">Instagram</option>
+                            <option value="tiktok">TikTok</option>
+                            <option value="facebook">Facebook</option>
+                            <option value="youtube">YouTube</option>
+                            <option value="twitter">Twitter/X</option>
+                            <option value="telegram">Telegram</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>Categoría</label>
+                        <select id="svcCategory" required>
+                            <option value="followers">Seguidores</option>
+                            <option value="likes">Likes</option>
+                            <option value="views">Vistas</option>
+                            <option value="comments">Comentarios</option>
+                            <option value="shares">Shares</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Precio por 1000</label>
+                    <input type="number" step="0.01" id="svcPrice" required>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <div class="form-group" style="flex:1">
+                        <label>Mínimo</label>
+                        <input type="number" id="svcMin" value="100">
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>Máximo</label>
+                        <input type="number" id="svcMax" value="100000">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Crear Servicio</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
