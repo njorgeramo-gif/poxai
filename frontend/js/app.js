@@ -104,7 +104,7 @@ function showSection(name) {
         case 'dashboard': loadDashboard(); break;
         case 'smm': loadServices(); break;
         case 'orders': loadOrders(); break;
-        case 'farm': loadDevices(); break;
+        case 'farm': loadAutomations(); loadDevices(); break;
         case 'marketplace': loadMarketplace(); break;
         case 'transactions': loadTransactions(); break;
         case 'admin-users': loadAdminUsers(); break;
@@ -296,6 +296,80 @@ async function loadOrders() {
             </tr>
         `).join('') || '<tr><td colspan="9" style="text-align:center; color:var(--text-muted)">Sin pedidos</td></tr>';
     } catch(e) { toast('Error cargando pedidos', 'error'); }
+}
+
+// ==================== AUTOMATIZACIONES (MI FARM) ====================
+let automations = JSON.parse(localStorage.getItem('poxai_automations') || '[]');
+
+function loadAutomations() {
+    const grid = document.getElementById('automationsGrid');
+    if (!grid) return;
+    if (automations.length === 0) {
+        grid.innerHTML = `
+            <div class="empty-state" style="padding: 30px; text-align: center; border: 1px dashed rgba(0,255,255,0.2); border-radius: 10px;">
+                <div class="icon" style="font-size: 40px; margin-bottom: 10px;">⚡</div>
+                <p style="color: var(--text-secondary);">No tienes automatizaciones creadas aún.</p>
+                <p style="color: var(--text-muted); font-size: 12px;">Haz clic en "+ Crear Automatización" para empezar.</p>
+            </div>`;
+        return;
+    }
+    grid.innerHTML = automations.map((a, idx) => `
+        <div class="automation-card" style="background: var(--card-bg); border: 1px solid rgba(0,255,255,0.1); border-radius: 10px; padding: 18px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 14px;">${a.name}</span>
+                <span class="badge badge-${a.status === 'running' ? 'online' : a.status === 'paused' ? 'warning' : 'offline'}" style="font-size: 10px; padding: 3px 8px;">
+                    ${a.status === 'running' ? '▶ ACTIVA' : a.status === 'paused' ? '⏸ PAUSADA' : '⏹ DETENIDA'}
+                </span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+                <div>🎯 Plataforma: <span style="color: var(--text-primary)">${a.platform}</span></div>
+                <div>⚡ Acción: <span style="color: var(--text-primary)">${a.action}</span></div>
+                <div>🔢 Cantidad: <span style="color: var(--neon-green)">${a.quantity}</span></div>
+                <div>📱 Dispositivos: <span style="color: var(--text-primary)">${a.devices}</span></div>
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">🔗 ${a.target}</div>
+            <div style="display: flex; gap: 8px;">
+                ${a.status !== 'running' ? `<button class="btn btn-sm btn-green" onclick="toggleAutomation(${idx}, 'running')">▶ Iniciar</button>` : ''}
+                ${a.status === 'running' ? `<button class="btn btn-sm btn-primary" onclick="toggleAutomation(${idx}, 'paused')">⏸ Pausar</button>` : ''}
+                <button class="btn btn-sm btn-red" onclick="deleteAutomation(${idx})">🗑️ Eliminar</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function submitAutomation(e) {
+    e.preventDefault();
+    const auto = {
+        name: document.getElementById('autoName').value,
+        platform: document.getElementById('autoPlatform').value,
+        action: document.getElementById('autoAction').value,
+        target: document.getElementById('autoTarget').value,
+        quantity: document.getElementById('autoQuantity').value,
+        devices: document.getElementById('autoDevices').value === 'all' ? 'Todos' : document.getElementById('autoDevices').value,
+        status: 'stopped',
+        created: new Date().toISOString()
+    };
+    automations.push(auto);
+    localStorage.setItem('poxai_automations', JSON.stringify(automations));
+    toast('Automatización creada', 'success');
+    closeModal('createAutomationModal');
+    e.target.reset();
+    loadAutomations();
+}
+
+function toggleAutomation(idx, status) {
+    automations[idx].status = status;
+    localStorage.setItem('poxai_automations', JSON.stringify(automations));
+    toast(`Automatización ${status === 'running' ? 'iniciada' : 'pausada'}`, 'success');
+    loadAutomations();
+}
+
+function deleteAutomation(idx) {
+    if (!confirm('¿Eliminar esta automatización?')) return;
+    automations.splice(idx, 1);
+    localStorage.setItem('poxai_automations', JSON.stringify(automations));
+    toast('Automatización eliminada', 'success');
+    loadAutomations();
 }
 
 // ==================== DEVICES (MI FARM) ====================

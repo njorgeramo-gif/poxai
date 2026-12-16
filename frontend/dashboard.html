@@ -185,7 +185,21 @@
                     <button class="btn btn-sm btn-primary" onclick="copyApiKey()">📋 Copiar</button>
                 </div>
 
-                <div class="devices-grid" id="devicesGrid"></div>
+                <!-- Bienvenida Automatizaciones -->
+                <div class="farm-welcome-box" style="background: linear-gradient(135deg, rgba(0,255,255,0.05), rgba(139,92,246,0.08)); border: 1px solid rgba(0,255,255,0.15); border-radius: 12px; padding: 25px; margin-bottom: 20px;">
+                    <h3 style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 8px;">⚡ Tus Automatizaciones</h3>
+                    <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 15px;">Crea y gestiona automatizaciones para tus dispositivos conectados. Asigna tareas como reproducir música, dar likes, seguir cuentas y más.</p>
+                    <button class="btn btn-primary btn-sm" onclick="openModal('createAutomationModal')">+ Crear Automatización</button>
+                </div>
+
+                <!-- Lista de Automatizaciones -->
+                <div id="automationsGrid" class="automations-grid"></div>
+
+                <!-- Dispositivos Conectados -->
+                <div style="margin-top: 25px;">
+                    <h3 style="color: var(--text-primary); font-family: 'Rajdhani', sans-serif; font-size: 16px; margin-bottom: 12px;">📱 Dispositivos Conectados</h3>
+                    <div class="devices-grid" id="devicesGrid"></div>
+                </div>
             </div>
 
             <!-- ==================== MARKETPLACE ==================== -->
@@ -345,6 +359,62 @@
                     Total: <span id="orderTotal" style="color: var(--neon-green)">$0.00</span>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">Confirmar Pedido</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Automation Modal -->
+    <div class="modal-overlay" id="createAutomationModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('createAutomationModal')">&times;</button>
+            <h3 class="modal-title">⚡ Crear Automatización</h3>
+            <form onsubmit="submitAutomation(event)">
+                <div class="form-group">
+                    <label>Nombre de la Automatización</label>
+                    <input type="text" id="autoName" placeholder="Ej: Likes Instagram x1000" required>
+                </div>
+                <div class="form-group">
+                    <label>Plataforma</label>
+                    <select id="autoPlatform" required>
+                        <option value="">Seleccionar...</option>
+                        <option value="instagram">📸 Instagram</option>
+                        <option value="tiktok">🎵 TikTok</option>
+                        <option value="facebook">📘 Facebook</option>
+                        <option value="youtube">🎬 YouTube</option>
+                        <option value="twitter">🐦 Twitter/X</option>
+                        <option value="telegram">✈️ Telegram</option>
+                        <option value="spotify">🎧 Spotify</option>
+                        <option value="otro">🔧 Otro</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Tipo de Acción</label>
+                    <select id="autoAction" required>
+                        <option value="">Seleccionar...</option>
+                        <option value="likes">👍 Likes</option>
+                        <option value="followers">👥 Followers</option>
+                        <option value="views">👁️ Views</option>
+                        <option value="comments">💬 Comments</option>
+                        <option value="shares">🔄 Shares</option>
+                        <option value="streams">🎧 Streams</option>
+                        <option value="custom">⚙️ Personalizado</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>URL Objetivo</label>
+                    <input type="text" id="autoTarget" placeholder="https://instagram.com/p/..." required>
+                </div>
+                <div class="form-group">
+                    <label>Cantidad</label>
+                    <input type="number" id="autoQuantity" placeholder="1000" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label>Dispositivos a usar</label>
+                    <select id="autoDevices">
+                        <option value="all">Todos mis dispositivos</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">🚀 Crear Automatización</button>
             </form>
         </div>
     </div>
