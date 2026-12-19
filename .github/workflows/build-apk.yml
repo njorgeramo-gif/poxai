@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'apk/**'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 jobs:
@@ -23,6 +24,9 @@ jobs:
 
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
+      with:
+        cmdline-tools-version: 11076708
+        packages: 'platforms;android-34 build-tools;34.0.0'
 
     - name: Make gradlew executable
       working-directory: apk
@@ -30,11 +34,11 @@ jobs:
 
     - name: Build Debug APK
       working-directory: apk
-      run: ./gradlew assembleDebug
+      run: ./gradlew assembleDebug --no-daemon --stacktrace
 
     - name: Build Release APK
       working-directory: apk
-      run: ./gradlew assembleRelease
+      run: ./gradlew assembleRelease --no-daemon --stacktrace
 
     - name: Upload Debug APK
       uses: actions/upload-artifact@v4
