@@ -1,0 +1,2 @@
+rootProject.name = 'PoxAI-Agent'
+include ':app'
