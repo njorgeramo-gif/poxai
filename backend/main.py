@@ -497,6 +497,7 @@ async def send_device_task(device_id: int, req: CreateTaskRequest, user: User = 
     task_params = json.loads(req.parameters) if req.parameters else {}
     task_params["platform"] = req.platform
     sent = await device_manager.send_task(device_id, {
+        "type": "task",
         "action": req.task_type,
         "task_id": task.id,
         "params": task_params
