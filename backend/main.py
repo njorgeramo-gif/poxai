@@ -492,13 +492,13 @@ async def send_device_task(device_id: int, req: CreateTaskRequest, user: User = 
     db.commit()
     db.refresh(task)
 
-    # Enviar por WebSocket
+    # Enviar por WebSocket - action = task_type para que el APK lo ejecute
+    task_params = json.loads(req.parameters) if req.parameters else {}
+    task_params["platform"] = req.platform
     sent = await device_manager.send_task(device_id, {
-        "action": "execute_task",
+        "action": req.task_type,
         "task_id": task.id,
-        "task_type": req.task_type,
-        "platform": req.platform,
-        "parameters": json.loads(req.parameters) if req.parameters else {}
+        "params": task_params
     })
 
     return {"task_id": task.id, "sent_to_device": sent}
