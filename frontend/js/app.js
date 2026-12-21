@@ -384,6 +384,18 @@ function initDashboardWs() {
         const data = JSON.parse(event.data);
         if (data.type === 'device_online' || data.type === 'device_offline' || data.type === 'device_update') {
             loadDevices();
+        } else if (data.type === 'task_result') {
+            const status = data.status || 'unknown';
+            const result = data.result || {};
+            if (status === 'completed') {
+                toast(`✅ Tarea completada: ${JSON.stringify(result).substring(0, 100)}`, 'success');
+            } else if (status === 'failed') {
+                toast(`❌ Tarea falló: ${result.error || JSON.stringify(result).substring(0, 100)}`, 'error');
+            } else {
+                toast(`📋 Tarea ${status}: ${JSON.stringify(result).substring(0, 100)}`, 'info');
+            }
+        } else if (data.type === 'device_log') {
+            console.log(`[${data.device_name}] ${data.message}`);
         }
     };
 
