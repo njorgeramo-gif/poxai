@@ -183,8 +183,11 @@ class TaskExecutor(
         // Mapeo de nombres comunes a paquetes
         val packages = mapOf(
             "tiktok" to "com.zhiliaoapp.musically",
+            "tiktok_lite" to "com.zhiliaoapp.musically.go",
             "instagram" to "com.instagram.android",
+            "instagram_lite" to "com.instagram.lite",
             "facebook" to "com.facebook.katana",
+            "facebook_lite" to "com.facebook.lite",
             "twitter" to "com.twitter.android",
             "x" to "com.twitter.android",
             "youtube" to "com.google.android.youtube",
@@ -236,10 +239,13 @@ class TaskExecutor(
     private fun listInstalledApps(): Map<String, Any> {
         val pm = context.packageManager
         val socialApps = listOf(
-            "com.zhiliaoapp.musically", "com.instagram.android", "com.facebook.katana",
+            "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go",
+            "com.instagram.android", "com.instagram.lite",
+            "com.facebook.katana", "com.facebook.lite",
             "com.twitter.android", "com.google.android.youtube", "com.whatsapp",
             "org.telegram.messenger", "com.spotify.music", "com.snapchat.android",
-            "com.instagram.barcelona", "com.kwai.video", "video.like"
+            "com.instagram.barcelona", "com.kwai.video", "video.like",
+            "com.ss.android.ugc.trill"
         )
         val installed = socialApps.filter { pkg ->
             try { pm.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
