@@ -138,34 +138,27 @@ class SocialAutomation(
             }
             delay(2000)
 
-            // Buscar botón de like según plataforma
+            // Buscar botón de like por contentDescription (más confiable que IDs)
             val liked = when (platform.lowercase()) {
                 "instagram" -> {
-                    val likeNode = service.findNodeById(Instagram.LIKE_BUTTON)
-                    if (likeNode != null) {
-                        service.clickNode(likeNode)
-                    } else {
-                        // Fallback: doble tap en la imagen del post
-                        service.clickText("Me gusta") || service.clickText("Like")
-                    }
+                    // Instagram: desc "Me gusta" / "Like" / "Unlike" en el botón de corazón
+                    service.clickDesc("Me gusta", "Like", "Dar me gusta") ||
+                    service.findNodeById(Instagram.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
                 }
                 "tiktok" -> {
-                    val likeNode = service.findNodeById(TikTok.LIKE_BUTTON)
-                    if (likeNode != null) {
-                        service.clickNode(likeNode)
-                    } else {
-                        service.clickText("Like") || service.clickText("Me gusta")
-                    }
+                    // TikTok: desc contiene "like" o "me gusta"
+                    service.clickDesc("like", "Me gusta", "me gusta") ||
+                    service.findNodeById(TikTok.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
+                }
+                "facebook" -> {
+                    service.clickDesc("Me gusta", "Like", "Recomendar") ||
+                    service.clickText("Me gusta") || service.clickText("Like")
                 }
                 "youtube" -> {
-                    val likeNode = service.findNodeById(YouTube.LIKE_BUTTON)
-                    if (likeNode != null) {
-                        service.clickNode(likeNode)
-                    } else {
-                        service.clickText("Like") || service.clickText("Me gusta")
-                    }
+                    service.clickDesc("like this video", "Me gusta", "Like") ||
+                    service.findNodeById(YouTube.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
                 }
-                else -> service.clickText("Like") || service.clickText("Me gusta")
+                else -> service.clickDesc("Me gusta", "Like") || service.clickText("Me gusta") || service.clickText("Like")
             }
 
             if (liked) {
@@ -188,14 +181,18 @@ class SocialAutomation(
 
                 val liked = when (platform.lowercase()) {
                     "instagram" -> {
-                        val node = service.findNodeById(Instagram.LIKE_BUTTON)
-                        node != null && service.clickNode(node)
+                        service.clickDesc("Me gusta", "Like", "Dar me gusta") ||
+                        service.findNodeById(Instagram.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
                     }
                     "tiktok" -> {
-                        val node = service.findNodeById(TikTok.LIKE_BUTTON)
-                        node != null && service.clickNode(node)
+                        service.clickDesc("like", "Me gusta") ||
+                        service.findNodeById(TikTok.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
                     }
-                    else -> service.clickText("Like") || service.clickText("Me gusta")
+                    "facebook" -> {
+                        service.clickDesc("Me gusta", "Like", "Recomendar") ||
+                        service.clickText("Me gusta") || service.clickText("Like")
+                    }
+                    else -> service.clickDesc("Me gusta", "Like") || service.clickText("Me gusta")
                 }
 
                 if (liked) {
@@ -241,30 +238,22 @@ class SocialAutomation(
 
             val followed = when (platform.lowercase()) {
                 "instagram" -> {
-                    val node = service.findNodeById(Instagram.FOLLOW_BUTTON)
-                    if (node != null) {
-                        service.clickNode(node)
-                    } else {
-                        service.clickText("Seguir") || service.clickText("Follow")
-                    }
+                    service.clickDesc("Seguir", "Follow") ||
+                    service.clickText("Seguir") || service.clickText("Follow")
                 }
                 "tiktok" -> {
-                    val node = service.findNodeById(TikTok.FOLLOW_BUTTON)
-                    if (node != null) {
-                        service.clickNode(node)
-                    } else {
-                        service.clickText("Seguir") || service.clickText("Follow")
-                    }
+                    service.clickDesc("Seguir", "Follow") ||
+                    service.clickText("Seguir") || service.clickText("Follow")
+                }
+                "facebook" -> {
+                    service.clickDesc("Seguir", "Follow", "Agregar amigo", "Add Friend") ||
+                    service.clickText("Seguir") || service.clickText("Agregar amigo")
                 }
                 "youtube" -> {
-                    val node = service.findNodeById(YouTube.SUBSCRIBE_BUTTON)
-                    if (node != null) {
-                        service.clickNode(node)
-                    } else {
-                        service.clickText("Suscribirse") || service.clickText("Subscribe")
-                    }
+                    service.clickDesc("Suscribirse", "Subscribe", "Subscribirse") ||
+                    service.clickText("Suscribirse") || service.clickText("Subscribe")
                 }
-                else -> service.clickText("Seguir") || service.clickText("Follow")
+                else -> service.clickDesc("Seguir", "Follow") || service.clickText("Seguir")
             }
 
             if (followed) {

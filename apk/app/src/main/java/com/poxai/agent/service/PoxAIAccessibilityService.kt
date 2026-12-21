@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import kotlinx.coroutines.CompletableDeferred
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -70,23 +71,76 @@ class PoxAIAccessibilityService : AccessibilityService() {
     // ==================== ACCIONES PRINCIPALES ====================
 
     /**
-     * Busca un nodo por texto visible en pantalla
+     * Busca un nodo por texto visible — dos pasadas: exact primero, luego contains
      */
     fun findNodeByText(text: String, exact: Boolean = false): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
-        val nodes = if (exact) {
-            root.findAccessibilityNodeInfosByText(text)
-        } else {
-            root.findAccessibilityNodeInfosByText(text)
+        val nodes = root.findAccessibilityNodeInfosByText(text) ?: return null
+
+        // Primera pasada: match exacto
+        val exactMatch = nodes.firstOrNull { node ->
+            node.text?.toString()?.equals(text, ignoreCase = true) == true ||
+            node.contentDescription?.toString()?.equals(text, ignoreCase = true) == true
         }
-        return nodes?.firstOrNull { node ->
-            if (exact) {
-                node.text?.toString()?.equals(text, ignoreCase = true) == true ||
-                node.contentDescription?.toString()?.equals(text, ignoreCase = true) == true
-            } else {
-                node.text?.toString()?.contains(text, ignoreCase = true) == true ||
-                node.contentDescription?.toString()?.contains(text, ignoreCase = true) == true
+        if (exactMatch != null) return exactMatch
+
+        if (exact) return null
+
+        // Segunda pasada: contains
+        return nodes.firstOrNull { node ->
+            node.text?.toString()?.contains(text, ignoreCase = true) == true ||
+            node.contentDescription?.toString()?.contains(text, ignoreCase = true) == true
+        }
+    }
+
+    /**
+     * Busca un nodo por contentDescription (más confiable que texto para botones)
+     */
+    fun findNodeByDesc(vararg descriptions: String): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        for (desc in descriptions) {
+            val nodes = root.findAccessibilityNodeInfosByText(desc)
+            val match = nodes?.firstOrNull { node ->
+                node.contentDescription?.toString()?.contains(desc, ignoreCase = true) == true
             }
+            if (match != null) return match
+        }
+        return null
+    }
+
+    /**
+     * Click en nodo encontrado por contentDescription
+     */
+    fun clickDesc(vararg descriptions: String): Boolean {
+        val node = findNodeByDesc(*descriptions) ?: return false
+        return clickNode(node)
+    }
+
+    /**
+     * Volcar el árbol de nodos visible (para debug remoto)
+     */
+    fun dumpTree(maxDepth: Int = 6): List<Map<String, Any?>> {
+        val result = mutableListOf<Map<String, Any?>>()
+        val root = rootInActiveWindow ?: return result
+        dumpNode(root, 0, maxDepth, result)
+        return result
+    }
+
+    private fun dumpNode(node: AccessibilityNodeInfo, depth: Int, maxDepth: Int, result: MutableList<Map<String, Any?>>) {
+        if (depth > maxDepth) return
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        result.add(mapOf(
+            "d" to depth,
+            "cls" to (node.className?.toString()?.substringAfterLast('.') ?: ""),
+            "txt" to node.text?.toString(),
+            "desc" to node.contentDescription?.toString(),
+            "id" to node.viewIdResourceName,
+            "click" to node.isClickable,
+            "bounds" to "${rect.left},${rect.top},${rect.right},${rect.bottom}"
+        ))
+        for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { dumpNode(it, depth + 1, maxDepth, result) }
         }
     }
 
@@ -130,34 +184,52 @@ class PoxAIAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Tap en coordenadas específicas
+     * Tap en coordenadas específicas con variación random (evita que Android ignore toques repetidos)
      */
-    fun tapAt(x: Float, y: Float, duration: Long = 50): Boolean {
+    fun tapAt(x: Float, y: Float, duration: Long = 50, randomize: Boolean = true): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
 
-        val path = Path().apply { moveTo(x, y) }
+        val rx = if (randomize) x + (-15..15).random() else x
+        val ry = if (randomize) y + (-15..15).random() else y
+
+        val path = Path().apply { moveTo(rx, ry) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
             .build()
 
-        return dispatchGesture(gesture, null, null)
+        val result = CompletableDeferred<Boolean>()
+        val callback = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) { result.complete(true) }
+            override fun onCancelled(gestureDescription: GestureDescription?) { result.complete(false) }
+        }
+
+        val dispatched = dispatchGesture(gesture, callback, null)
+        return dispatched
     }
 
     /**
-     * Swipe (deslizar) en la pantalla
+     * Swipe (deslizar) en la pantalla con variación random
      */
-    fun swipe(startX: Float, startY: Float, endX: Float, endY: Float, duration: Long = 300): Boolean {
+    fun swipe(startX: Float, startY: Float, endX: Float, endY: Float, duration: Long = 500): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
 
+        val rx = (-15..15).random()
+        val ry = (-15..15).random()
+
         val path = Path().apply {
-            moveTo(startX, startY)
-            lineTo(endX, endY)
+            moveTo(startX + rx, startY + ry)
+            lineTo(endX + rx, endY + ry)
         }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
             .build()
 
-        return dispatchGesture(gesture, null, null)
+        val callback = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {}
+            override fun onCancelled(gestureDescription: GestureDescription?) {}
+        }
+
+        return dispatchGesture(gesture, callback, null)
     }
 
     /**

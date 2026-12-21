@@ -50,6 +50,7 @@ class TaskExecutor(
                     "go_home" -> goHome()
                     "go_back" -> goBack()
                     "list_apps" -> listInstalledApps()
+                    "dump_tree" -> dumpScreenTree(params)
 
                     // === Acciones del sistema ===
                     "screenshot" -> takeScreenshot()
@@ -254,6 +255,18 @@ class TaskExecutor(
             mapOf("package" to pkg, "name" to pm.getApplicationLabel(appInfo).toString())
         }
         return mapOf("apps" to installed, "count" to installed.size)
+    }
+
+    private fun dumpScreenTree(params: JsonObject): Map<String, Any> {
+        val service = PoxAIAccessibilityService.instance
+            ?: return mapOf("error" to "AccessibilityService no activo")
+        val maxDepth = params.get("max_depth")?.asInt ?: 4
+        val tree = service.dumpTree(maxDepth)
+        return mapOf(
+            "nodes" to tree.take(200),  // Limitar a 200 nodos
+            "total" to tree.size,
+            "current_app" to (service.getCurrentPackage() ?: "unknown")
+        )
     }
 
     // ==================== SISTEMA ====================
