@@ -72,10 +72,10 @@ class AddBalanceRequest(BaseModel):
     description: Optional[str] = "Recarga de saldo"
 
 class CreateTaskRequest(BaseModel):
-    device_id: int
     task_type: str
     platform: str
     parameters: Optional[str] = None
+    device_id: Optional[int] = None  # Opcional - se toma del path
 
 class UpdateServiceRequest(BaseModel):
     name: Optional[str] = None
@@ -106,9 +106,17 @@ class DeviceConnectionManager:
 
     async def send_task(self, device_id: int, task: dict):
         ws = self.active_connections.get(device_id)
+        print(f"[TASK] send_task device_id={device_id}, connections={list(self.active_connections.keys())}, ws={'YES' if ws else 'NO'}")
+        print(f"[TASK] payload: {task}")
         if ws:
-            await ws.send_json(task)
-            return True
+            try:
+                await ws.send_json(task)
+                print(f"[TASK] ✅ Enviado exitosamente a device {device_id}")
+                return True
+            except Exception as e:
+                print(f"[TASK] ❌ Error enviando: {e}")
+                self.active_connections.pop(device_id, None)
+                return False
         return False
 
     def is_online(self, device_id: int) -> bool:
@@ -496,6 +504,9 @@ async def send_device_task(device_id: int, req: CreateTaskRequest, user: User = 
     # Enviar por WebSocket - action = task_type para que el APK lo ejecute
     task_params = json.loads(req.parameters) if req.parameters else {}
     task_params["platform"] = req.platform
+
+    print(f"[API] Sending task to device {device_id}: action={req.task_type}, task_id={task.id}")
+
     sent = await device_manager.send_task(device_id, {
         "type": "task",
         "action": req.task_type,
@@ -503,6 +514,7 @@ async def send_device_task(device_id: int, req: CreateTaskRequest, user: User = 
         "params": task_params
     })
 
+    print(f"[API] Task sent={sent} to device {device_id}")
     return {"task_id": task.id, "sent_to_device": sent}
 
 
