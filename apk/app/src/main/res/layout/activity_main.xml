@@ -207,6 +207,16 @@
             android:textColor="#000000"
             android:layout_marginBottom="12dp" />
 
+        <!-- Botón Actualización -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCheckUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="🔄 BUSCAR ACTUALIZACIÓN"
+            android:textSize="13sp"
+            android:backgroundTint="#1a8a2e"
+            android:layout_marginBottom="8dp" />
+
         <!-- Botón Batería -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBatteryOptimization"

@@ -10,11 +10,13 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import com.poxai.agent.R
 import com.poxai.agent.config.Config
 import com.poxai.agent.databinding.ActivityMainBinding
+import com.poxai.agent.service.AppUpdater
 import com.poxai.agent.service.DeviceInfo
 import com.poxai.agent.service.PoxAIService
 
@@ -58,6 +60,11 @@ class MainActivity : AppCompatActivity() {
         // Botón Optimización de batería
         binding.btnBatteryOptimization.setOnClickListener {
             requestBatteryOptimization()
+        }
+
+        // Botón Buscar Actualización
+        binding.btnCheckUpdate.setOnClickListener {
+            checkForUpdate()
         }
 
         updateUI()
@@ -154,6 +161,81 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private fun checkForUpdate() {
+        val prefs = getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
+        val serverUrl = prefs.getString(Config.KEY_SERVER_URL, "") ?: ""
+
+        if (serverUrl.isEmpty()) {
+            Toast.makeText(this, "⚠️ Configura el servidor primero", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        binding.btnCheckUpdate.text = "⏳ Buscando..."
+        binding.btnCheckUpdate.isEnabled = false
+        addLog("Buscando actualizaciones...")
+
+        val updater = AppUpdater(this)
+        updater.checkForUpdate(serverUrl, object : AppUpdater.UpdateListener {
+            override fun onUpdateAvailable(versionName: String, versionCode: Int) {
+                runOnUiThread {
+                    binding.btnCheckUpdate.text = "🔄 BUSCAR ACTUALIZACIÓN"
+                    binding.btnCheckUpdate.isEnabled = true
+                    addLog("✅ Nueva versión disponible: v$versionName")
+
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("⚡ Actualización Disponible")
+                        .setMessage("Nueva versión v$versionName disponible.\n¿Descargar e instalar?")
+                        .setPositiveButton("Actualizar") { _, _ ->
+                            updater.downloadAndInstall(serverUrl, object : AppUpdater.UpdateListener {
+                                override fun onUpdateAvailable(v: String, c: Int) {}
+                                override fun onNoUpdate() {}
+                                override fun onDownloadStarted() {
+                                    runOnUiThread {
+                                        addLog("📥 Descargando APK v$versionName...")
+                                        Toast.makeText(this@MainActivity, "📥 Descargando actualización...", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                override fun onDownloadComplete() {
+                                    runOnUiThread {
+                                        addLog("✅ Descarga completa, instalando...")
+                                    }
+                                }
+                                override fun onError(message: String) {
+                                    runOnUiThread {
+                                        addLog("❌ Error: $message")
+                                        Toast.makeText(this@MainActivity, "Error: $message", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            })
+                        }
+                        .setNegativeButton("Después", null)
+                        .show()
+                }
+            }
+
+            override fun onNoUpdate() {
+                runOnUiThread {
+                    binding.btnCheckUpdate.text = "🔄 BUSCAR ACTUALIZACIÓN"
+                    binding.btnCheckUpdate.isEnabled = true
+                    addLog("✅ Ya tienes la última versión")
+                    Toast.makeText(this@MainActivity, "✅ Ya tienes la última versión", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            override fun onDownloadStarted() {}
+            override fun onDownloadComplete() {}
+
+            override fun onError(message: String) {
+                runOnUiThread {
+                    binding.btnCheckUpdate.text = "🔄 BUSCAR ACTUALIZACIÓN"
+                    binding.btnCheckUpdate.isEnabled = true
+                    addLog("❌ Error buscando: $message")
+                    Toast.makeText(this@MainActivity, "Error: $message", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
     }
 
     private fun requestBatteryOptimization() {

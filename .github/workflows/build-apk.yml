@@ -40,6 +40,29 @@ jobs:
       working-directory: apk
       run: ./gradlew assembleRelease --no-daemon --stacktrace
 
+    - name: Get version info
+      id: version
+      working-directory: apk
+      run: |
+        VERSION_CODE=$(grep 'versionCode' app/build.gradle | head -1 | grep -o '[0-9]*')
+        VERSION_NAME=$(grep 'versionName' app/build.gradle | head -1 | grep -o '"[^"]*"' | tr -d '"')
+        echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
+        echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+        echo "Version: $VERSION_NAME ($VERSION_CODE)"
+
+    - name: Upload APK to server
+      working-directory: apk
+      run: |
+        APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
+        if [ -n "$APK_FILE" ]; then
+          echo "Uploading $APK_FILE to server..."
+          curl -X POST \
+            "https://poxai-production.up.railway.app/api/apk/upload?version_code=${{ steps.version.outputs.version_code }}&version_name=${{ steps.version.outputs.version_name }}" \
+            -F "file=@$APK_FILE" \
+            --max-time 120 \
+            -v || echo "Warning: Upload to server failed (server may be down)"
+        fi
+
     - name: Upload Debug APK
       uses: actions/upload-artifact@v4
       with:

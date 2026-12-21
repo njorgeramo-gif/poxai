@@ -1,6 +1,7 @@
-from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
+import shutil
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 from datetime import datetime
@@ -1047,7 +1048,71 @@ async def ws_chat(websocket: WebSocket, token: str):
         await chat_manager.disconnect(websocket)
 
 
-# ==================== STATIC FILES ====================
+# ==================== APK AUTO-UPDATE ====================
 import os
+
+APK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apk_releases")
+APK_VERSION_FILE = os.path.join(APK_DIR, "version.json")
+os.makedirs(APK_DIR, exist_ok=True)
+
+@app.get("/api/apk/version")
+async def apk_version():
+    """Devuelve la versión actual de la APK"""
+    if os.path.exists(APK_VERSION_FILE):
+        with open(APK_VERSION_FILE, "r") as f:
+            return json.load(f)
+    return {"version_code": 1, "version_name": "1.0.0", "download_url": "/api/apk/download"}
+
+@app.get("/api/apk/download")
+async def apk_download():
+    """Descarga la última APK"""
+    apk_path = os.path.join(APK_DIR, "poxai-agent.apk")
+    if not os.path.exists(apk_path):
+        raise HTTPException(status_code=404, detail="No hay APK disponible")
+    return FileResponse(apk_path, filename="PoxAI-Agent.apk", media_type="application/vnd.android.package-archive")
+
+@app.post("/api/apk/upload")
+async def apk_upload(
+    version_code: int = Query(...),
+    version_name: str = Query(...),
+    file: UploadFile = File(...)
+):
+    """Sube una nueva APK (usado por GitHub Actions)"""
+    apk_path = os.path.join(APK_DIR, "poxai-agent.apk")
+    with open(apk_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    # Guardar versión
+    version_info = {
+        "version_code": version_code,
+        "version_name": version_name,
+        "download_url": "/api/apk/download",
+        "updated_at": datetime.utcnow().isoformat()
+    }
+    with open(APK_VERSION_FILE, "w") as f:
+        json.dump(version_info, f)
+
+    # Notificar a todos los dispositivos conectados que hay actualización
+    await dashboard_manager.broadcast({
+        "type": "apk_update",
+        "version_code": version_code,
+        "version_name": version_name
+    })
+
+    # Notificar a dispositivos conectados
+    for device_id, ws in device_manager.active_connections.items():
+        try:
+            await ws.send_json({
+                "type": "update_available",
+                "version_code": version_code,
+                "version_name": version_name,
+                "download_url": "/api/apk/download"
+            })
+        except:
+            pass
+
+    return {"message": f"APK v{version_name} subida correctamente", "version_code": version_code}
+
+# ==================== STATIC FILES ====================
 _frontend_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend")
 app.mount("/", StaticFiles(directory=_frontend_dir, html=True), name="frontend")
