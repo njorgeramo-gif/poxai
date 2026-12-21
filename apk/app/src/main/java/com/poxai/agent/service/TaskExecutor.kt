@@ -1,5 +1,6 @@
 package com.poxai.agent.service
 
+import android.content.Context
 import android.util.Log
 import com.google.gson.JsonObject
 import kotlinx.coroutines.*
@@ -9,6 +10,7 @@ import kotlinx.coroutines.*
  * Recibe tareas via WebSocket y las ejecuta en el dispositivo.
  */
 class TaskExecutor(
+    private val context: Context,
     private val wsClient: WebSocketClient
 ) {
     companion object {
@@ -17,6 +19,7 @@ class TaskExecutor(
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var currentTask: Job? = null
+    private val socialAutomation = SocialAutomation(context, wsClient)
 
     /**
      * Procesa una tarea recibida del servidor
@@ -26,7 +29,7 @@ class TaskExecutor(
         val action = taskJson.get("action")?.asString ?: return
         val params = taskJson.getAsJsonObject("params") ?: JsonObject()
 
-        Log.d(TAG, "⚡ Ejecutando tarea #$taskId: $action")
+        Log.d(TAG, "Ejecutando tarea #$taskId: $action")
         wsClient.sendLog("Iniciando tarea #$taskId: $action")
 
         currentTask = scope.launch {
@@ -36,6 +39,7 @@ class TaskExecutor(
                     "device_info" -> getDeviceInfo()
                     "ping" -> ping()
                     "status" -> getStatus()
+                    "a11y_status" -> getAccessibilityStatus()
 
                     // === Acciones de red ===
                     "open_url" -> openUrl(params)
@@ -45,13 +49,14 @@ class TaskExecutor(
                     "screenshot" -> takeScreenshot()
                     "install_apk" -> installApk(params)
                     "run_shell" -> runShellCommand(params)
+                    "get_screen_text" -> getScreenText()
 
                     // === Acciones de redes sociales ===
-                    "social_like" -> socialAction("like", params)
-                    "social_follow" -> socialAction("follow", params)
-                    "social_view" -> socialAction("view", params)
-                    "social_comment" -> socialAction("comment", params)
-                    "social_share" -> socialAction("share", params)
+                    "social_like" -> socialLike(params)
+                    "social_follow" -> socialFollow(params)
+                    "social_view" -> socialView(params)
+                    "social_comment" -> socialComment(params)
+                    "social_share" -> socialShare(params)
 
                     // === Control del dispositivo ===
                     "reboot" -> rebootDevice()
@@ -65,26 +70,27 @@ class TaskExecutor(
                 }
 
                 wsClient.sendTaskResult(taskId, "completed", result)
-                wsClient.sendLog("✅ Tarea #$taskId completada")
-                Log.d(TAG, "✅ Tarea #$taskId completada")
+                wsClient.sendLog("Tarea #$taskId completada")
+                Log.d(TAG, "Tarea #$taskId completada")
 
             } catch (e: CancellationException) {
                 wsClient.sendTaskResult(taskId, "cancelled")
-                Log.d(TAG, "⏹ Tarea #$taskId cancelada")
+                Log.d(TAG, "Tarea #$taskId cancelada")
             } catch (e: Exception) {
                 val error = e.message ?: "Error desconocido"
                 wsClient.sendTaskResult(taskId, "failed", mapOf("error" to error))
-                wsClient.sendLog("❌ Tarea #$taskId falló: $error", "error")
-                Log.e(TAG, "❌ Tarea #$taskId falló: $error")
+                wsClient.sendLog("Tarea #$taskId falló: $error", "error")
+                Log.e(TAG, "Tarea #$taskId falló: $error")
             }
         }
     }
 
-    // === Implementaciones ===
+    // ==================== INFO ====================
 
     private fun getDeviceInfo(): Map<String, Any> {
         return DeviceInfo.getDeviceInfo().toMutableMap<String, Any>().apply {
             put("timestamp", System.currentTimeMillis())
+            put("accessibility_active", PoxAIAccessibilityService.isRunning())
         }
     }
 
@@ -101,34 +107,79 @@ class TaskExecutor(
             "battery" to DeviceInfo.getBatteryLevel(),
             "charging" to DeviceInfo.isCharging(),
             "ip" to DeviceInfo.getLocalIp(),
+            "accessibility_active" to PoxAIAccessibilityService.isRunning(),
             "timestamp" to System.currentTimeMillis()
         )
     }
 
+    private fun getAccessibilityStatus(): Map<String, Any> {
+        val isActive = PoxAIAccessibilityService.isRunning()
+        val currentPackage = PoxAIAccessibilityService.instance?.getCurrentPackage() ?: "none"
+        return mapOf(
+            "accessibility_active" to isActive,
+            "current_app" to currentPackage,
+            "supported_platforms" to SocialAutomation.PACKAGES.keys.toList(),
+            "timestamp" to System.currentTimeMillis()
+        )
+    }
+
+    // ==================== RED ====================
+
     private suspend fun openUrl(params: JsonObject): Map<String, Any> {
         val url = params.get("url")?.asString ?: return mapOf("error" to "URL requerida")
-        // Implementar apertura de URL en el navegador del dispositivo
         wsClient.sendLog("Abriendo URL: $url")
-        return mapOf("url" to url, "status" to "opened")
+        return try {
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            delay(2000)
+            mapOf("url" to url, "status" to "opened")
+        } catch (e: Exception) {
+            mapOf("error" to "No se pudo abrir URL: ${e.message}")
+        }
     }
 
     private suspend fun httpRequest(params: JsonObject): Map<String, Any> {
         val url = params.get("url")?.asString ?: return mapOf("error" to "URL requerida")
         val method = params.get("method")?.asString ?: "GET"
         wsClient.sendLog("HTTP $method: $url")
-        // Implementar request HTTP
-        return mapOf("url" to url, "method" to method, "status" to "executed")
+        return try {
+            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            connection.requestMethod = method
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            val responseCode = connection.responseCode
+            val body = try {
+                connection.inputStream.bufferedReader().readText().take(4096)
+            } catch (e: Exception) {
+                connection.errorStream?.bufferedReader()?.readText()?.take(2048) ?: ""
+            }
+            connection.disconnect()
+            mapOf(
+                "url" to url,
+                "method" to method,
+                "status_code" to responseCode,
+                "body" to body
+            )
+        } catch (e: Exception) {
+            mapOf("error" to "HTTP request falló: ${e.message}")
+        }
     }
 
+    // ==================== SISTEMA ====================
+
     private fun takeScreenshot(): Map<String, Any> {
-        // Requiere permisos especiales - implementar después
-        return mapOf("status" to "not_implemented", "message" to "Screenshot requiere permisos de accesibilidad")
+        return if (PoxAIAccessibilityService.isRunning()) {
+            mapOf("status" to "pending_implementation", "message" to "Screenshot via AccessibilityService - próxima versión")
+        } else {
+            mapOf("status" to "error", "message" to "AccessibilityService no activo")
+        }
     }
 
     private fun installApk(params: JsonObject): Map<String, Any> {
         val url = params.get("url")?.asString ?: return mapOf("error" to "URL del APK requerida")
-        // Implementar descarga e instalación
-        return mapOf("status" to "not_implemented", "url" to url)
+        return mapOf("status" to "pending_implementation", "url" to url)
     }
 
     private suspend fun runShellCommand(params: JsonObject): Map<String, Any> {
@@ -140,7 +191,7 @@ class TaskExecutor(
             val exitCode = process.waitFor()
             mapOf(
                 "exit_code" to exitCode,
-                "stdout" to output.take(4096),  // Limitar salida
+                "stdout" to output.take(4096),
                 "stderr" to error.take(2048)
             )
         } catch (e: Exception) {
@@ -148,27 +199,88 @@ class TaskExecutor(
         }
     }
 
-    private suspend fun socialAction(action: String, params: JsonObject): Map<String, Any> {
-        val platform = params.get("platform")?.asString ?: "unknown"
-        val target = params.get("target_url")?.asString ?: ""
-        val quantity = params.get("quantity")?.asInt ?: 1
-
-        wsClient.sendLog("Social: $action en $platform ($quantity) - $target")
-
-        // Aquí va la lógica de automatización de redes sociales
-        // Por ahora retorna placeholder - se implementará con AccessibilityService
+    private fun getScreenText(): Map<String, Any> {
+        val service = PoxAIAccessibilityService.instance
+            ?: return mapOf("error" to "AccessibilityService no activo")
+        val texts = service.getScreenText()
         return mapOf(
-            "action" to action,
-            "platform" to platform,
-            "target" to target,
-            "quantity_requested" to quantity,
-            "quantity_completed" to 0,
-            "status" to "pending_implementation"
+            "screen_texts" to texts.take(100), // Limitar
+            "current_app" to (service.getCurrentPackage() ?: "unknown"),
+            "count" to texts.size
         )
     }
 
+    // ==================== SOCIAL ====================
+
+    private suspend fun socialLike(params: JsonObject): Map<String, Any> {
+        if (!socialAutomation.isReady()) {
+            return mapOf(
+                "error" to "AccessibilityService no activo. Activar en: Ajustes > Accesibilidad > PoxAI Agent",
+                "status" to "needs_accessibility"
+            )
+        }
+        val platform = params.get("platform")?.asString ?: "instagram"
+        val target = params.get("target_url")?.asString ?: ""
+        val quantity = params.get("quantity")?.asInt ?: 1
+        return socialAutomation.executeLike(platform, target, quantity)
+    }
+
+    private suspend fun socialFollow(params: JsonObject): Map<String, Any> {
+        if (!socialAutomation.isReady()) {
+            return mapOf(
+                "error" to "AccessibilityService no activo. Activar en: Ajustes > Accesibilidad > PoxAI Agent",
+                "status" to "needs_accessibility"
+            )
+        }
+        val platform = params.get("platform")?.asString ?: "instagram"
+        val target = params.get("target_url")?.asString ?: ""
+        val quantity = params.get("quantity")?.asInt ?: 1
+        return socialAutomation.executeFollow(platform, target, quantity)
+    }
+
+    private suspend fun socialView(params: JsonObject): Map<String, Any> {
+        if (!socialAutomation.isReady()) {
+            return mapOf(
+                "error" to "AccessibilityService no activo. Activar en: Ajustes > Accesibilidad > PoxAI Agent",
+                "status" to "needs_accessibility"
+            )
+        }
+        val platform = params.get("platform")?.asString ?: "instagram"
+        val target = params.get("target_url")?.asString ?: ""
+        val quantity = params.get("quantity")?.asInt ?: 1
+        return socialAutomation.executeView(platform, target, quantity)
+    }
+
+    private suspend fun socialComment(params: JsonObject): Map<String, Any> {
+        if (!socialAutomation.isReady()) {
+            return mapOf(
+                "error" to "AccessibilityService no activo. Activar en: Ajustes > Accesibilidad > PoxAI Agent",
+                "status" to "needs_accessibility"
+            )
+        }
+        val platform = params.get("platform")?.asString ?: "instagram"
+        val target = params.get("target_url")?.asString ?: ""
+        val quantity = params.get("quantity")?.asInt ?: 1
+        val commentText = params.get("comment_text")?.asString ?: params.get("text")?.asString ?: ""
+        return socialAutomation.executeComment(platform, target, quantity, commentText)
+    }
+
+    private suspend fun socialShare(params: JsonObject): Map<String, Any> {
+        if (!socialAutomation.isReady()) {
+            return mapOf(
+                "error" to "AccessibilityService no activo. Activar en: Ajustes > Accesibilidad > PoxAI Agent",
+                "status" to "needs_accessibility"
+            )
+        }
+        val platform = params.get("platform")?.asString ?: "instagram"
+        val target = params.get("target_url")?.asString ?: ""
+        val quantity = params.get("quantity")?.asInt ?: 1
+        return socialAutomation.executeShare(platform, target, quantity)
+    }
+
+    // ==================== CONTROL ====================
+
     private fun rebootDevice(): Map<String, Any> {
-        // Requiere root
         return try {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "reboot"))
             mapOf("status" to "rebooting")
@@ -192,7 +304,6 @@ class TaskExecutor(
         val host = params.get("host")?.asString ?: return mapOf("error" to "Host requerido")
         val port = params.get("port")?.asInt ?: return mapOf("error" to "Puerto requerido")
         val type = params.get("type")?.asString ?: "http"
-        // Implementar configuración de proxy - requiere root o VPN local
         return mapOf(
             "host" to host,
             "port" to port,

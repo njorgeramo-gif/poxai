@@ -64,7 +64,7 @@ class PoxAIService : Service(), WebSocketClient.WebSocketListener {
 
         wsClient?.disconnect()
         wsClient = WebSocketClient(serverUrl, apiKey, deviceId, this)
-        taskExecutor = TaskExecutor(wsClient!!)
+        taskExecutor = TaskExecutor(this, wsClient!!)
         wsClient?.connect()
     }
 

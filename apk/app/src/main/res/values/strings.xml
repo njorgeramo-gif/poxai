@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PoxAI Agent</string>
+    <string name="accessibility_service_description">PoxAI Agent necesita acceso de accesibilidad para ejecutar tareas automatizadas en aplicaciones de redes sociales.</string>
 </resources>
