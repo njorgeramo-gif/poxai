@@ -409,7 +409,19 @@ async function loadDevices() {
                 <div class="device-info">IP: ${d.ip_address || 'N/A'}</div>
                 <div class="device-info">Batería: ${d.battery}%</div>
                 <div class="device-info">Tarea: ${d.current_task || 'Ninguna'}</div>
-                <div class="device-actions">
+                ${d.online ? `
+                <div class="device-quick-actions" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:4px;">
+                    <button class="btn btn-sm" style="background:#E1306C;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'open_app',{package:'instagram'})" title="Abrir Instagram">📷 IG</button>
+                    <button class="btn btn-sm" style="background:#000;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'open_app',{package:'tiktok'})" title="Abrir TikTok">🎵 TT</button>
+                    <button class="btn btn-sm" style="background:#1877F2;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'open_app',{package:'facebook'})" title="Abrir Facebook">📘 FB</button>
+                    <button class="btn btn-sm" style="background:#FF0000;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'open_app',{package:'youtube'})" title="Abrir YouTube">▶️ YT</button>
+                    <button class="btn btn-sm" style="background:#555;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'go_home',{})" title="Ir a Home">🏠</button>
+                    <button class="btn btn-sm" style="background:#555;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'go_back',{})" title="Atrás">⬅️</button>
+                    <button class="btn btn-sm" style="background:#0088cc;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'list_apps',{})" title="Ver apps instaladas">📋</button>
+                    <button class="btn btn-sm" style="background:#00bcd4;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'a11y_status',{})" title="Estado del servicio">🔍</button>
+                </div>
+                ` : ''}
+                <div class="device-actions" style="margin-top:6px;">
                     <button class="btn btn-sm btn-red" onclick="deleteDevice(${d.id})">🗑️</button>
                 </div>
             </div>
@@ -427,6 +439,22 @@ async function submitDevice(e) {
         toast('Dispositivo agregado', 'success');
         closeModal('addDeviceModal');
         loadDevices();
+    } catch(e) { toast(e.message, 'error'); }
+}
+
+async function sendQuickTask(deviceId, action, params) {
+    try {
+        toast(`Enviando: ${action}...`, 'info');
+        const res = await api(`/api/devices/${deviceId}/task`, 'POST', {
+            task_type: action,
+            platform: params.platform || 'system',
+            parameters: JSON.stringify(params)
+        });
+        if (res.sent_to_device) {
+            toast(`✅ ${action} enviado al dispositivo`, 'success');
+        } else {
+            toast('⚠️ Dispositivo no conectado', 'error');
+        }
     } catch(e) { toast(e.message, 'error'); }
 }
 

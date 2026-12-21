@@ -45,6 +45,12 @@ class TaskExecutor(
                     "open_url" -> openUrl(params)
                     "http_request" -> httpRequest(params)
 
+                    // === Acciones de apps ===
+                    "open_app" -> openApp(params)
+                    "go_home" -> goHome()
+                    "go_back" -> goBack()
+                    "list_apps" -> listInstalledApps()
+
                     // === Acciones del sistema ===
                     "screenshot" -> takeScreenshot()
                     "install_apk" -> installApk(params)
@@ -165,6 +171,83 @@ class TaskExecutor(
         } catch (e: Exception) {
             mapOf("error" to "HTTP request falló: ${e.message}")
         }
+    }
+
+    // ==================== APPS ====================
+
+    private fun openApp(params: JsonObject): Map<String, Any> {
+        val packageName = params.get("package")?.asString
+            ?: params.get("package_name")?.asString
+            ?: return mapOf("error" to "package requerido")
+
+        // Mapeo de nombres comunes a paquetes
+        val packages = mapOf(
+            "tiktok" to "com.zhiliaoapp.musically",
+            "instagram" to "com.instagram.android",
+            "facebook" to "com.facebook.katana",
+            "twitter" to "com.twitter.android",
+            "x" to "com.twitter.android",
+            "youtube" to "com.google.android.youtube",
+            "whatsapp" to "com.whatsapp",
+            "telegram" to "org.telegram.messenger",
+            "spotify" to "com.spotify.music",
+            "snapchat" to "com.snapchat.android",
+            "threads" to "com.instagram.barcelona",
+            "kwai" to "com.kwai.video",
+            "likee" to "video.like"
+        )
+        val resolvedPackage = packages[packageName.lowercase()] ?: packageName
+
+        return try {
+            val intent = context.packageManager.getLaunchIntentForPackage(resolvedPackage)
+            if (intent != null) {
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                wsClient.sendLog("App abierta: $resolvedPackage")
+                mapOf("status" to "opened", "package" to resolvedPackage)
+            } else {
+                mapOf("error" to "App no instalada: $resolvedPackage", "status" to "not_installed")
+            }
+        } catch (e: Exception) {
+            mapOf("error" to "No se pudo abrir: ${e.message}")
+        }
+    }
+
+    private fun goHome(): Map<String, Any> {
+        return try {
+            val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
+                addCategory(android.content.Intent.CATEGORY_HOME)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            mapOf("status" to "home")
+        } catch (e: Exception) {
+            mapOf("error" to "No se pudo ir a Home: ${e.message}")
+        }
+    }
+
+    private fun goBack(): Map<String, Any> {
+        val service = PoxAIAccessibilityService.instance
+            ?: return mapOf("error" to "AccessibilityService no activo")
+        service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        return mapOf("status" to "back")
+    }
+
+    private fun listInstalledApps(): Map<String, Any> {
+        val pm = context.packageManager
+        val socialApps = listOf(
+            "com.zhiliaoapp.musically", "com.instagram.android", "com.facebook.katana",
+            "com.twitter.android", "com.google.android.youtube", "com.whatsapp",
+            "org.telegram.messenger", "com.spotify.music", "com.snapchat.android",
+            "com.instagram.barcelona", "com.kwai.video", "video.like"
+        )
+        val installed = socialApps.filter { pkg ->
+            try { pm.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
+        }.map { pkg ->
+            val appInfo = pm.getApplicationInfo(pkg, 0)
+            mapOf("package" to pkg, "name" to pm.getApplicationLabel(appInfo).toString())
+        }
+        return mapOf("apps" to installed, "count" to installed.size)
     }
 
     // ==================== SISTEMA ====================
