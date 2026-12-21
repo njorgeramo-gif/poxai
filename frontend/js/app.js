@@ -451,11 +451,11 @@ async function sendQuickTask(deviceId, action, params) {
             parameters: JSON.stringify(params)
         });
         if (res.sent_to_device) {
-            toast(`✅ ${action} enviado al dispositivo`, 'success');
+            toast(`✅ ${action} enviado`, 'success');
         } else {
             toast('⚠️ Dispositivo no conectado', 'error');
         }
-    } catch(e) { toast(e.message, 'error'); }
+    } catch(e) { toast(typeof e === 'string' ? e : (e.message || e.detail || 'Error al enviar'), 'error'); }
 }
 
 async function deleteDevice(id) {
