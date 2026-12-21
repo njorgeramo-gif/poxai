@@ -67,14 +67,15 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
         binding.etServerUrl.setText(prefs.getString(Config.KEY_SERVER_URL, Config.DEFAULT_SERVER_URL))
         binding.etApiKey.setText(prefs.getString(Config.KEY_API_KEY, ""))
-        binding.etDeviceId.setText(prefs.getInt(Config.KEY_DEVICE_ID, 1).toString())
+        val savedDeviceId = prefs.getInt(Config.KEY_DEVICE_ID, 0)
+        binding.etDeviceId.setText(if (savedDeviceId == 0) "" else savedDeviceId.toString())
         binding.switchAutoStart.isChecked = prefs.getBoolean(Config.KEY_AUTO_START, true)
     }
 
     private fun saveConfig() {
         val serverUrl = binding.etServerUrl.text.toString().trim()
         val apiKey = binding.etApiKey.text.toString().trim()
-        val deviceId = binding.etDeviceId.text.toString().trim().toIntOrNull() ?: 1
+        val deviceId = binding.etDeviceId.text.toString().trim().toIntOrNull() ?: 0  // 0 = auto-register
 
         if (serverUrl.isEmpty()) {
             Toast.makeText(this, "URL del servidor requerida", Toast.LENGTH_SHORT).show()

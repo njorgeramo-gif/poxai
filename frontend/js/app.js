@@ -373,6 +373,28 @@ function deleteAutomation(idx) {
 }
 
 // ==================== DEVICES (MI FARM) ====================
+let dashboardWs = null;
+
+function initDashboardWs() {
+    if (dashboardWs && dashboardWs.readyState === WebSocket.OPEN) return;
+    const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    dashboardWs = new WebSocket(`${wsProtocol}//${location.host}/ws/dashboard`);
+
+    dashboardWs.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === 'device_online' || data.type === 'device_offline' || data.type === 'device_update') {
+            loadDevices();
+        }
+    };
+
+    dashboardWs.onclose = () => {
+        setTimeout(initDashboardWs, 3000);
+    };
+}
+
+// Iniciar WebSocket del dashboard al cargar
+initDashboardWs();
+
 async function loadDevices() {
     try {
         const devices = await api('/api/devices');

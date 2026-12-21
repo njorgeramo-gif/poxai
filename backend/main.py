@@ -805,6 +805,124 @@ async def api_balance(api_key: str = Query(...), db: Session = Depends(get_db)):
 
 
 # ==================== WEBSOCKET ENDPOINTS ====================
+
+# Auto-register: APK se conecta solo con API Key, el backend crea el dispositivo si no existe
+@app.websocket("/ws/device/{api_key}")
+async def ws_device_auto(websocket: WebSocket, api_key: str):
+    db = next(get_db())
+    user = get_user_by_api_key(api_key, db)
+    if not user:
+        await websocket.close(code=4001, reason="API Key inválida")
+        return
+
+    await websocket.accept()
+
+    # Esperar primer mensaje con info del dispositivo
+    try:
+        init_data = await asyncio.wait_for(websocket.receive_json(), timeout=10)
+    except Exception:
+        await websocket.close(code=4002, reason="No se recibió info del dispositivo")
+        db.close()
+        return
+
+    device_model = init_data.get("model", "Desconocido")
+    device_name = init_data.get("name", device_model)
+    ip_address = init_data.get("ip", "")
+    battery = init_data.get("battery", 0)
+
+    # Buscar dispositivo existente por modelo+owner o crear uno nuevo
+    device = db.query(Device).filter(
+        Device.owner_id == user.id,
+        Device.device_model == device_model
+    ).first()
+
+    if not device:
+        device = Device(
+            owner_id=user.id,
+            device_name=device_name,
+            device_model=device_model,
+            ip_address=ip_address,
+            battery=battery
+        )
+        db.add(device)
+        db.commit()
+        db.refresh(device)
+
+    device.status = DeviceStatus.ONLINE
+    device.last_seen = datetime.utcnow()
+    device.ip_address = ip_address
+    device.battery = battery
+    if device_name and device_name != "Desconocido":
+        device.device_name = device_name
+    db.commit()
+
+    device_manager.active_connections[device.id] = websocket
+
+    # Confirmar al APK
+    await websocket.send_json({
+        "type": "registered",
+        "device_id": device.id,
+        "message": f"Dispositivo registrado como #{device.id}"
+    })
+
+    await dashboard_manager.broadcast({
+        "type": "device_online", "device_id": device.id,
+        "device_name": device.device_name, "owner": user.username,
+        "device_model": device_model, "ip_address": ip_address, "battery": battery
+    })
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            msg_type = data.get("type", "")
+
+            if msg_type == "heartbeat":
+                device.last_seen = datetime.utcnow()
+                device.battery = data.get("battery", 0)
+                device.ip_address = data.get("ip", "")
+                db.commit()
+                await dashboard_manager.broadcast({
+                    "type": "device_update", "device_id": device.id,
+                    "battery": device.battery, "ip_address": device.ip_address
+                })
+
+            elif msg_type == "task_result":
+                task_id = data.get("task_id")
+                task = db.query(DeviceTask).filter(DeviceTask.id == task_id).first()
+                if task:
+                    task.status = data.get("status", "completed")
+                    task.result = json.dumps(data.get("result", {}))
+                    task.completed_at = datetime.utcnow()
+                    db.commit()
+
+                await dashboard_manager.broadcast({
+                    "type": "task_result", "device_id": device.id,
+                    "task_id": task_id, "status": data.get("status"),
+                    "result": data.get("result")
+                })
+
+            elif msg_type == "log":
+                await dashboard_manager.broadcast({
+                    "type": "device_log", "device_id": device.id,
+                    "device_name": device.device_name,
+                    "message": data.get("message", ""),
+                    "level": data.get("level", "info")
+                })
+
+    except WebSocketDisconnect:
+        device_manager.disconnect(device.id)
+        device.status = DeviceStatus.OFFLINE
+        device.last_seen = datetime.utcnow()
+        db.commit()
+        await dashboard_manager.broadcast({
+            "type": "device_offline", "device_id": device.id,
+            "device_name": device.device_name
+        })
+    finally:
+        db.close()
+
+
+# Mantener endpoint viejo para compatibilidad
 @app.websocket("/ws/device/{api_key}/{device_id}")
 async def ws_device(websocket: WebSocket, api_key: str, device_id: int):
     db = next(get_db())

@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 class WebSocketClient(
     private val serverUrl: String,
     private val apiKey: String,
-    private val deviceId: Int,
+    private val deviceId: Int = 0,  // 0 = auto-register
     private val listener: WebSocketListener
 ) {
     companion object {
@@ -46,7 +46,12 @@ class WebSocketClient(
             .retryOnConnectionFailure(true)
             .build()
 
-        val wsUrl = "$serverUrl/ws/device/$apiKey/$deviceId"
+        // Usar auto-register si deviceId es 0
+        val wsUrl = if (deviceId == 0) {
+            "$serverUrl/ws/device/$apiKey"
+        } else {
+            "$serverUrl/ws/device/$apiKey/$deviceId"
+        }
         Log.d(TAG, "Conectando a: $wsUrl")
 
         val request = Request.Builder()
@@ -59,6 +64,20 @@ class WebSocketClient(
                 Log.d(TAG, "✅ Conectado al servidor")
                 isConnected = true
                 currentReconnectDelay = Config.RECONNECT_DELAY_MS
+
+                // Si es auto-register, enviar info del dispositivo como primer mensaje
+                if (deviceId == 0) {
+                    val initInfo = JsonObject().apply {
+                        addProperty("name", DeviceInfo.getDeviceName())
+                        addProperty("model", DeviceInfo.getDeviceModel())
+                        addProperty("ip", DeviceInfo.getLocalIp())
+                        addProperty("battery", DeviceInfo.getBatteryLevel())
+                        addProperty("android_id", DeviceInfo.getAndroidId())
+                    }
+                    webSocket.send(gson.toJson(initInfo))
+                    Log.d(TAG, "📤 Info del dispositivo enviada para auto-registro")
+                }
+
                 listener.onConnected()
                 startHeartbeat()
             }
@@ -72,6 +91,11 @@ class WebSocketClient(
 
                     when (type) {
                         "task" -> listener.onTaskReceived(json)
+                        "registered" -> {
+                            val assignedId = json.get("device_id")?.asInt ?: 0
+                            Log.d(TAG, "✅ Auto-registrado como dispositivo #$assignedId")
+                            listener.onLog("Registrado como dispositivo #$assignedId")
+                        }
                         "ping" -> sendPong()
                         "command" -> handleCommand(json)
                         else -> Log.d(TAG, "Tipo desconocido: $type")

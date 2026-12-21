@@ -54,10 +54,10 @@ class PoxAIService : Service(), WebSocketClient.WebSocketListener {
         val prefs = getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
         val serverUrl = prefs.getString(Config.KEY_SERVER_URL, "") ?: ""
         val apiKey = prefs.getString(Config.KEY_API_KEY, "") ?: ""
-        val deviceId = prefs.getInt(Config.KEY_DEVICE_ID, -1)
+        val deviceId = prefs.getInt(Config.KEY_DEVICE_ID, 0)  // 0 = auto-register
 
-        if (serverUrl.isEmpty() || apiKey.isEmpty() || deviceId == -1) {
-            Log.e(TAG, "❌ No configurado. Server=$serverUrl, API Key=${apiKey.take(8)}..., Device=$deviceId")
+        if (serverUrl.isEmpty() || apiKey.isEmpty()) {
+            Log.e(TAG, "❌ No configurado. Server=$serverUrl, API Key=${apiKey.take(8)}...")
             updateNotification("No configurado")
             return
         }
