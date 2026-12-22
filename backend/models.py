@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, DateTime, Text, ForeignKey, Enum as SQLEnum
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, DateTime, Text, ForeignKey, Enum as SQLEnum, LargeBinary
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
@@ -208,6 +208,17 @@ class ActivityLog(Base):
     details = Column(Text, nullable=True)
     ip_address = Column(String(45), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+# ==================== APK RELEASES ====================
+class ApkRelease(Base):
+    __tablename__ = "apk_releases"
+    id = Column(Integer, primary_key=True, index=True)
+    version_code = Column(Integer, nullable=False)
+    version_name = Column(String(20), nullable=False)
+    apk_data = Column(LargeBinary, nullable=False)
+    file_size = Column(Integer, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow)
 
 
 def init_db():
