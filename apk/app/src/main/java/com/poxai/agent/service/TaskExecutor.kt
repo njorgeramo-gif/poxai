@@ -51,6 +51,7 @@ class TaskExecutor(
                     "go_back" -> goBack()
                     "list_apps" -> listInstalledApps()
                     "dump_tree" -> dumpScreenTree(params)
+                    "scan_buttons" -> scanButtons()
 
                     // === Acciones del sistema ===
                     "screenshot" -> takeScreenshot()
@@ -266,6 +267,17 @@ class TaskExecutor(
             "nodes" to tree.take(200),  // Limitar a 200 nodos
             "total" to tree.size,
             "current_app" to (service.getCurrentPackage() ?: "unknown")
+        )
+    }
+
+    private fun scanButtons(): Map<String, Any> {
+        val service = PoxAIAccessibilityService.instance
+            ?: return mapOf("error" to "AccessibilityService no activo")
+        val buttons = service.scanButtons()
+        return mapOf(
+            "buttons" to buttons,
+            "count" to buttons.size,
+            "app" to (service.getCurrentPackage() ?: "unknown")
         )
     }
 

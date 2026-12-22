@@ -145,6 +145,39 @@ class PoxAIAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Escanear solo botones clickeables y nodos con desc/text (resultado pequeño para toast)
+     */
+    fun scanButtons(): List<Map<String, String?>> {
+        val result = mutableListOf<Map<String, String?>>()
+        val root = rootInActiveWindow ?: return result
+        scanButtonNodes(root, result)
+        return result.take(50) // Max 50 botones
+    }
+
+    private fun scanButtonNodes(node: AccessibilityNodeInfo, result: MutableList<Map<String, String?>>) {
+        val desc = node.contentDescription?.toString()
+        val txt = node.text?.toString()
+        val id = node.viewIdResourceName
+
+        // Solo agregar si es clickable O tiene desc/text relevante
+        if (node.isClickable || !desc.isNullOrEmpty()) {
+            val rect = Rect()
+            node.getBoundsInScreen(rect)
+            result.add(mapOf(
+                "desc" to desc,
+                "txt" to txt?.take(30),
+                "id" to id,
+                "click" to node.isClickable.toString(),
+                "b" to "${rect.centerX()},${rect.centerY()}"
+            ))
+        }
+
+        for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { scanButtonNodes(it, result) }
+        }
+    }
+
+    /**
      * Busca un nodo por su View ID (ej: "com.instagram.android:id/like_button")
      */
     fun findNodeById(viewId: String): AccessibilityNodeInfo? {
