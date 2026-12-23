@@ -141,22 +141,27 @@ class SocialAutomation(
             // Buscar botón de like por contentDescription (más confiable que IDs)
             val liked = when (platform.lowercase()) {
                 "instagram" -> {
-                    // Instagram: desc "Me gusta" / "Like" / "Unlike" en el botón de corazón
-                    service.clickDesc("Me gusta", "Like", "Dar me gusta") ||
-                    service.findNodeById(Instagram.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
+                    // Instagram: primero buscar por ID (más preciso), luego por desc
+                    val likeNode = service.findNodeById(Instagram.LIKE_BUTTON)
+                    if (likeNode != null) {
+                        wsClient.sendLog("Like: encontrado por ID, clickando...")
+                        service.clickNode(likeNode)
+                    } else {
+                        wsClient.sendLog("Like: buscando por desc...")
+                        service.clickDesc("Me gusta", "Like", "Dar me gusta")
+                    }
                 }
                 "tiktok" -> {
-                    // TikTok: desc contiene "like" o "me gusta"
-                    service.clickDesc("like", "Me gusta", "me gusta") ||
-                    service.findNodeById(TikTok.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
+                    service.findNodeById(TikTok.LIKE_BUTTON)?.let { service.clickNode(it) } ?:
+                    service.clickDesc("like", "Me gusta", "me gusta")
                 }
                 "facebook" -> {
                     service.clickDesc("Me gusta", "Like", "Recomendar") ||
                     service.clickText("Me gusta") || service.clickText("Like")
                 }
                 "youtube" -> {
-                    service.clickDesc("like this video", "Me gusta", "Like") ||
-                    service.findNodeById(YouTube.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
+                    service.findNodeById(YouTube.LIKE_BUTTON)?.let { service.clickNode(it) } ?:
+                    (service.clickDesc("like this video", "Me gusta", "Like"))
                 }
                 else -> service.clickDesc("Me gusta", "Like") || service.clickText("Me gusta") || service.clickText("Like")
             }
@@ -181,12 +186,16 @@ class SocialAutomation(
 
                 val liked = when (platform.lowercase()) {
                     "instagram" -> {
-                        service.clickDesc("Me gusta", "Like", "Dar me gusta") ||
-                        service.findNodeById(Instagram.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
+                        val likeNode = service.findNodeById(Instagram.LIKE_BUTTON)
+                        if (likeNode != null) {
+                            service.clickNode(likeNode)
+                        } else {
+                            service.clickDesc("Me gusta", "Like", "Dar me gusta")
+                        }
                     }
                     "tiktok" -> {
-                        service.clickDesc("like", "Me gusta") ||
-                        service.findNodeById(TikTok.LIKE_BUTTON)?.let { service.clickNode(it) } ?: false
+                        service.findNodeById(TikTok.LIKE_BUTTON)?.let { service.clickNode(it) } ?:
+                        service.clickDesc("like", "Me gusta")
                     }
                     "facebook" -> {
                         service.clickDesc("Me gusta", "Like", "Recomendar") ||

@@ -190,21 +190,27 @@ class PoxAIAccessibilityService : AccessibilityService() {
      * Hace clic en un nodo
      */
     fun clickNode(node: AccessibilityNodeInfo): Boolean {
+        val desc = node.contentDescription?.toString() ?: node.viewIdResourceName ?: "unknown"
         // Intentar clic directo
         if (node.isClickable) {
+            Log.d(TAG, "clickNode: clic directo en '$desc'")
             return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
         // Si no es clickable, buscar padre clickable
         var parent = node.parent
-        while (parent != null) {
+        var depth = 0
+        while (parent != null && depth < 5) {
             if (parent.isClickable) {
+                Log.d(TAG, "clickNode: clic en padre clickable (depth=$depth) de '$desc'")
                 return parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
             parent = parent.parent
+            depth++
         }
         // Si nada es clickable, hacer tap por coordenadas
         val rect = Rect()
         node.getBoundsInScreen(rect)
+        Log.d(TAG, "clickNode: tapAt(${rect.centerX()},${rect.centerY()}) para '$desc'")
         return tapAt(rect.centerX().toFloat(), rect.centerY().toFloat())
     }
 
