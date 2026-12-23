@@ -110,6 +110,7 @@ function showSection(name) {
         case 'admin-users': loadAdminUsers(); break;
         case 'admin-orders': loadAdminOrders(); break;
         case 'admin-services': loadAdminServices(); break;
+        case 'admin-automations': loadAdminAutomations(); break;
     }
 
     // Close mobile sidebar
@@ -403,6 +404,37 @@ async function deleteAutomation(id) {
     await fetch(`/api/automations/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
     toast('Automatización eliminada', 'success');
     loadAutomations();
+    loadAdminAutomations();
+}
+
+// ==================== ADMIN: TABLA AUTOMATIZACIONES ====================
+async function loadAdminAutomations() {
+    const table = document.getElementById('adminAutomationsTable');
+    if (!table) return;
+    try {
+        const res = await fetch('/api/automations', { headers: { 'Authorization': `Bearer ${token}` } });
+        if (!res.ok) return;
+        const autos = await res.json();
+        const actionNames = {social_like:'Like',social_follow:'Follow',social_comment:'Comentar',social_share:'Compartir',social_view:'Ver'};
+        const statusBadge = s => s === 'running' ? 'online' : s === 'paused' ? 'warning' : s === 'completed' ? 'online' : 'offline';
+        const statusText = s => s === 'running' ? '▶ ACTIVA' : s === 'paused' ? '⏸ PAUSADA' : s === 'completed' ? '✅ COMPLETADA' : '⏹ DETENIDA';
+        table.innerHTML = autos.map(a => `
+            <tr>
+                <td>${a.id}</td>
+                <td>${a.name}</td>
+                <td>${actionNames[a.action_type] || a.action_type}</td>
+                <td>${a.platform}</td>
+                <td><span style="color: var(--neon-purple)">${a.assigned_username || 'Todos'}</span></td>
+                <td>${a.interval_seconds}s</td>
+                <td>${a.progress}${a.total_executions > 0 ? '/' + a.total_executions : '/∞'}</td>
+                <td><span class="badge badge-${statusBadge(a.status)}">${statusText(a.status)}</span></td>
+                <td>
+                    ${a.status !== 'running' ? `<button class="btn btn-sm btn-green" onclick="startAutomation(${a.id});loadAdminAutomations()">▶</button>` : `<button class="btn btn-sm btn-primary" onclick="pauseAutomation(${a.id});loadAdminAutomations()">⏸</button>`}
+                    <button class="btn btn-sm btn-red" onclick="deleteAutomation(${a.id})">🗑️</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch(e) { console.error(e); }
 }
 
 // ==================== DEVICES (MI FARM) ====================

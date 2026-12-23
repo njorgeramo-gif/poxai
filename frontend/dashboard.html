@@ -76,6 +76,9 @@
                     <div class="nav-item" onclick="showSection('admin-services')" data-section="admin-services">
                         <span class="icon">⚙️</span> Servicios
                     </div>
+                    <div class="nav-item" onclick="showSection('admin-automations')" data-section="admin-automations">
+                        <span class="icon">⚡</span> Automatizaciones
+                    </div>
                 </div>
             </nav>
 
@@ -333,6 +336,20 @@
                     <table>
                         <thead><tr><th>ID</th><th>Nombre</th><th>Plataforma</th><th>Categoría</th><th>$/1000</th><th>Min</th><th>Max</th><th>Estado</th><th>Acciones</th></tr></thead>
                         <tbody id="adminServicesTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== ADMIN: AUTOMATIZACIONES ==================== -->
+            <div class="section" id="section-admin-automations">
+                <div class="page-header">
+                    <h2 class="page-title">⚡ Automatizaciones Asignadas</h2>
+                    <button class="btn btn-primary btn-sm" onclick="openModal('createAutomationModal')">+ Nueva Automatización</button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>ID</th><th>Nombre</th><th>Acción</th><th>Plataforma</th><th>Asignado a</th><th>Intervalo</th><th>Progreso</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="adminAutomationsTable"></tbody>
                     </table>
                 </div>
             </div>
