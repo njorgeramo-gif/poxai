@@ -388,11 +388,16 @@ function initDashboardWs() {
             const status = data.status || 'unknown';
             const result = data.result || {};
             if (status === 'completed') {
-                toast(`✅ Tarea completada: ${JSON.stringify(result).substring(0, 100)}`, 'success');
+                // Si es scan_buttons, mostrar modal con tabla de botones
+                if (result.buttons && Array.isArray(result.buttons)) {
+                    showScanResults(result);
+                } else {
+                    toast(`✅ Tarea completada: ${JSON.stringify(result).substring(0, 200)}`, 'success');
+                }
             } else if (status === 'failed') {
-                toast(`❌ Tarea falló: ${result.error || JSON.stringify(result).substring(0, 100)}`, 'error');
+                toast(`❌ Tarea falló: ${result.error || JSON.stringify(result).substring(0, 200)}`, 'error');
             } else {
-                toast(`📋 Tarea ${status}: ${JSON.stringify(result).substring(0, 100)}`, 'info');
+                toast(`📋 Tarea ${status}: ${JSON.stringify(result).substring(0, 200)}`, 'info');
             }
         } else if (data.type === 'device_log') {
             console.log(`[${data.device_name}] ${data.message}`);
@@ -432,6 +437,12 @@ async function loadDevices() {
                     <button class="btn btn-sm" style="background:#0088cc;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'list_apps',{})" title="Ver apps instaladas">📋</button>
                     <button class="btn btn-sm" style="background:#00bcd4;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'a11y_status',{})" title="Estado del servicio">🔍</button>
                 </div>
+                <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:4px;">
+                    <button class="btn btn-sm" style="background:#ff9800;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'scroll_down',{})" title="Scroll abajo">⬇️ Scroll</button>
+                    <button class="btn btn-sm" style="background:#9c27b0;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'scan_buttons',{})" title="Escanear botones">🔎 Scan</button>
+                    <button class="btn btn-sm" style="background:#e91e63;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'social_like',{platform:'instagram'})" title="Dar Like">❤️ Like</button>
+                    <button class="btn btn-sm" style="background:#4caf50;font-size:11px;padding:4px 8px;" onclick="sendQuickTask(${d.id},'social_follow',{platform:'instagram'})" title="Seguir">➕ Follow</button>
+                </div>
                 ` : ''}
                 <div class="device-actions" style="margin-top:6px;">
                     <button class="btn btn-sm btn-red" onclick="deleteDevice(${d.id})">🗑️</button>
@@ -452,6 +463,51 @@ async function submitDevice(e) {
         closeModal('addDeviceModal');
         loadDevices();
     } catch(e) { toast(e.message, 'error'); }
+}
+
+function showScanResults(result) {
+    const buttons = result.buttons || [];
+    const app = result.app || 'unknown';
+    const count = result.count || buttons.length;
+    let html = `<div style="max-height:400px;overflow-y:auto;">
+        <p style="color:#0ff;margin-bottom:8px;">App: <b>${app}</b> | Botones: <b>${count}</b></p>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;">
+        <tr style="background:#1a1a2e;color:#0ff;">
+            <th style="padding:4px;border:1px solid #333;">#</th>
+            <th style="padding:4px;border:1px solid #333;">Desc</th>
+            <th style="padding:4px;border:1px solid #333;">Texto</th>
+            <th style="padding:4px;border:1px solid #333;">ID</th>
+            <th style="padding:4px;border:1px solid #333;">Click</th>
+            <th style="padding:4px;border:1px solid #333;">Pos</th>
+        </tr>`;
+    buttons.forEach((b, i) => {
+        html += `<tr style="background:${i%2===0?'#0d0d1a':'#151530'};">
+            <td style="padding:3px;border:1px solid #333;color:#fff;">${i+1}</td>
+            <td style="padding:3px;border:1px solid #333;color:#ff0;word-break:break-all;">${b.desc||'-'}</td>
+            <td style="padding:3px;border:1px solid #333;color:#ccc;word-break:break-all;">${b.txt||'-'}</td>
+            <td style="padding:3px;border:1px solid #333;color:#888;font-size:10px;word-break:break-all;">${b.id||'-'}</td>
+            <td style="padding:3px;border:1px solid #333;color:${b.click==='true'?'#0f0':'#f00'};">${b.click}</td>
+            <td style="padding:3px;border:1px solid #333;color:#aaa;">${b.b||'-'}</td>
+        </tr>`;
+    });
+    html += '</table></div>';
+
+    // Crear modal
+    let modal = document.getElementById('scanResultModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'scanResultModal';
+        modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:9999;';
+        document.body.appendChild(modal);
+    }
+    modal.innerHTML = `<div style="background:#0d0d1a;border:1px solid #0ff;border-radius:12px;padding:20px;max-width:700px;width:90%;max-height:80vh;overflow:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="color:#0ff;margin:0;">🔎 Scan Buttons Result</h3>
+            <button onclick="document.getElementById('scanResultModal').style.display='none'" style="background:#f00;border:none;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;">✕</button>
+        </div>
+        ${html}
+    </div>`;
+    modal.style.display = 'flex';
 }
 
 async function sendQuickTask(deviceId, action, params) {

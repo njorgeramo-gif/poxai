@@ -52,6 +52,8 @@ class TaskExecutor(
                     "list_apps" -> listInstalledApps()
                     "dump_tree" -> dumpScreenTree(params)
                     "scan_buttons" -> scanButtons()
+                    "scroll_down" -> scrollDown()
+                    "scroll_up" -> scrollUp()
 
                     // === Acciones del sistema ===
                     "screenshot" -> takeScreenshot()
@@ -277,6 +279,26 @@ class TaskExecutor(
         return mapOf(
             "buttons" to buttons,
             "count" to buttons.size,
+            "app" to (service.getCurrentPackage() ?: "unknown")
+        )
+    }
+
+    private fun scrollDown(): Map<String, Any> {
+        val service = PoxAIAccessibilityService.instance
+            ?: return mapOf("error" to "AccessibilityService no activo")
+        val result = service.scrollDown()
+        return mapOf(
+            "status" to if (result) "scrolled_down" else "scroll_failed",
+            "app" to (service.getCurrentPackage() ?: "unknown")
+        )
+    }
+
+    private fun scrollUp(): Map<String, Any> {
+        val service = PoxAIAccessibilityService.instance
+            ?: return mapOf("error" to "AccessibilityService no activo")
+        val result = service.scrollUp()
+        return mapOf(
+            "status" to if (result) "scrolled_up" else "scroll_failed",
             "app" to (service.getCurrentPackage() ?: "unknown")
         )
     }
