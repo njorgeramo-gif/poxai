@@ -226,10 +226,12 @@ class Automation(Base):
     status = Column(String(20), default="stopped")  # stopped, running, paused
     progress = Column(Integer, default=0)  # ejecuciones completadas
     total_executions = Column(Integer, default=0)  # total objetivo (0 = infinito)
+    assigned_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # null = todos, o ID del usuario asignado
     last_executed = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    user = relationship("User")
+    user = relationship("User", foreign_keys=[user_id])
+    assigned_user = relationship("User", foreign_keys=[assigned_user_id])
 
 
 # ==================== APK RELEASES ====================

@@ -187,8 +187,10 @@
 
                 <!-- Bienvenida Automatizaciones -->
                 <div class="farm-welcome-box" style="background: linear-gradient(135deg, rgba(0,255,255,0.05), rgba(139,92,246,0.08)); border: 1px solid rgba(0,255,255,0.15); border-radius: 12px; padding: 25px; margin-bottom: 20px;">
-                    <h3 style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 8px;">⚡ Tus Automatizaciones</h3>
-                    <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 15px;">Crea y gestiona automatizaciones para tus dispositivos conectados. Asigna tareas como reproducir música, dar likes, seguir cuentas y más.</p>
+                    <h3 style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 8px;" class="admin-only">⚡ Gestionar Automatizaciones</h3>
+                    <h3 style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 8px; display:none;" class="user-only">⚡ Automatizaciones Disponibles</h3>
+                    <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 15px;" class="admin-only">Crea automatizaciones y asígnalas a usuarios. Cada usuario solo verá las que le asignes.</p>
+                    <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 15px; display:none;" class="user-only">Aquí verás las automatizaciones que el administrador te ha asignado. Puedes iniciarlas o pausarlas.</p>
                     <button class="btn btn-primary btn-sm admin-only" onclick="openModal('createAutomationModal')">+ Crear Automatización</button>
                 </div>
 
@@ -419,9 +421,15 @@
                     <input type="text" id="autoComment" placeholder="Texto para comentar...">
                 </div>
                 <div class="form-group">
+                    <label>Asignar a usuario</label>
+                    <select id="autoAssignUser">
+                        <option value="">Todos los usuarios</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label>Dispositivos a usar</label>
                     <select id="autoDevices">
-                        <option value="all">Todos mis dispositivos</option>
+                        <option value="all">Todos los dispositivos del usuario</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">🚀 Crear Automatización</button>
@@ -617,10 +625,28 @@
             const cg = document.getElementById('autoCommentGroup');
             if (cg) cg.style.display = this.value === 'social_comment' ? 'block' : 'none';
         });
-        // Ocultar elementos admin-only para usuarios normales
+        // Mostrar/ocultar según rol
         const u = JSON.parse(localStorage.getItem('poxai_user') || '{}');
         if (u.role !== 'admin') {
             document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.user-only').forEach(el => el.style.display = '');
+        }
+        // Cargar usuarios en selector de asignar (solo admin)
+        if (u.role === 'admin') {
+            const tk = localStorage.getItem('poxai_token');
+            fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + tk } })
+                .then(r => r.json())
+                .then(users => {
+                    const sel = document.getElementById('autoAssignUser');
+                    if (sel && users.length) {
+                        users.forEach(usr => {
+                            const opt = document.createElement('option');
+                            opt.value = usr.id;
+                            opt.textContent = usr.username + (usr.role === 'admin' ? ' (admin)' : '');
+                            sel.appendChild(opt);
+                        });
+                    }
+                }).catch(() => {});
         }
     </script>
 </body>

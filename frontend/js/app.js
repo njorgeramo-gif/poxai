@@ -337,6 +337,7 @@ async function loadAutomations() {
                 <div>⏱️ Intervalo: <span style="color: var(--text-primary)">${a.interval_seconds}s</span></div>
                 <div>📱 Dispositivos: <span style="color: var(--text-primary)">${a.device_ids === 'all' ? 'Todos' : a.device_ids}</span></div>
                 <div>📊 Progreso: <span style="color: var(--neon-green)">${a.progress}${a.total_executions > 0 ? '/' + a.total_executions : '/∞'}</span></div>
+                ${USER.role === 'admin' ? `<div>👤 Asignado: <span style="color: var(--neon-purple)">${a.assigned_username || 'Todos'}</span></div>` : ''}
             </div>
             ${a.target_url ? `<div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">🔗 ${a.target_url}</div>` : ''}
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -360,7 +361,8 @@ async function submitAutomation(e) {
         interval_seconds: parseInt(document.getElementById('autoInterval')?.value) || 60,
         device_ids: document.getElementById('autoDevices').value || 'all',
         total_executions: parseInt(document.getElementById('autoTotalExec')?.value) || 0,
-        comment_text: document.getElementById('autoComment')?.value || null
+        comment_text: document.getElementById('autoComment')?.value || null,
+        assigned_user_id: document.getElementById('autoAssignUser')?.value ? parseInt(document.getElementById('autoAssignUser').value) : null
     };
     try {
         const res = await fetch('/api/automations', {

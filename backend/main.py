@@ -101,6 +101,7 @@ class CreateAutomationRequest(BaseModel):
     device_ids: str = "all"
     comment_text: Optional[str] = None
     total_executions: int = 0  # 0 = infinito
+    assigned_user_id: Optional[int] = None  # null = todos, o ID del usuario asignado
 
 class UpdateAutomationRequest(BaseModel):
     name: Optional[str] = None
@@ -112,6 +113,7 @@ class UpdateAutomationRequest(BaseModel):
     device_ids: Optional[str] = None
     comment_text: Optional[str] = None
     total_executions: Optional[int] = None
+    assigned_user_id: Optional[int] = None
     status: Optional[str] = None
 
 
@@ -1253,8 +1255,15 @@ async def apk_upload(
 # ==================== AUTOMATIONS ENDPOINTS ====================
 @app.get("/api/automations")
 async def list_automations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Todos los usuarios ven todas las automatizaciones (creadas por admin)
-    autos = db.query(Automation).order_by(desc(Automation.created_at)).all()
+    if user.role == "admin":
+        # Admin ve todas
+        autos = db.query(Automation).order_by(desc(Automation.created_at)).all()
+    else:
+        # Usuario normal solo ve las asignadas a él
+        from sqlalchemy import or_
+        autos = db.query(Automation).filter(
+            or_(Automation.assigned_user_id == user.id, Automation.assigned_user_id == None)
+        ).order_by(desc(Automation.created_at)).all()
     return [{
         "id": a.id,
         "name": a.name,
@@ -1268,6 +1277,8 @@ async def list_automations(user: User = Depends(get_current_user), db: Session =
         "status": a.status,
         "progress": a.progress,
         "total_executions": a.total_executions,
+        "assigned_user_id": a.assigned_user_id,
+        "assigned_username": a.assigned_user.username if a.assigned_user else "Todos",
         "last_executed": a.last_executed.isoformat() if a.last_executed else None,
         "created_at": a.created_at.isoformat() if a.created_at else None
     } for a in autos]
@@ -1285,7 +1296,8 @@ async def create_automation(req: CreateAutomationRequest, user: User = Depends(g
         interval_seconds=req.interval_seconds,
         device_ids=req.device_ids,
         comment_text=req.comment_text,
-        total_executions=req.total_executions
+        total_executions=req.total_executions,
+        assigned_user_id=req.assigned_user_id
     )
     db.add(auto)
     db.commit()
@@ -1299,7 +1311,7 @@ async def update_automation(auto_id: int, req: UpdateAutomationRequest, user: Us
     if not auto:
         raise HTTPException(404, "Automatización no encontrada")
 
-    for field in ["name", "action_type", "platform", "target_url", "quantity", "interval_seconds", "device_ids", "comment_text", "total_executions", "status"]:
+    for field in ["name", "action_type", "platform", "target_url", "quantity", "interval_seconds", "device_ids", "comment_text", "total_executions", "assigned_user_id", "status"]:
         val = getattr(req, field, None)
         if val is not None:
             setattr(auto, field, val)
