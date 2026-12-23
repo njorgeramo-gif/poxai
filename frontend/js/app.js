@@ -343,7 +343,7 @@ async function loadAutomations() {
                 ${a.status !== 'running' ? `<button class="btn btn-sm btn-green" onclick="startAutomation(${a.id})">▶ Iniciar</button>` : ''}
                 ${a.status === 'running' ? `<button class="btn btn-sm btn-primary" onclick="pauseAutomation(${a.id})">⏸ Pausar</button>` : ''}
                 ${a.status !== 'stopped' ? `<button class="btn btn-sm" style="background:#ff5722;" onclick="stopAutomation(${a.id})">⏹ Detener</button>` : ''}
-                <button class="btn btn-sm btn-red" onclick="deleteAutomation(${a.id})">🗑️ Eliminar</button>
+                ${USER.role === 'admin' ? `<button class="btn btn-sm btn-red" onclick="deleteAutomation(${a.id})">🗑️ Eliminar</button>` : ''}
             </div>
         </div>
     `).join('');

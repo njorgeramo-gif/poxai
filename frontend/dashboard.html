@@ -189,7 +189,7 @@
                 <div class="farm-welcome-box" style="background: linear-gradient(135deg, rgba(0,255,255,0.05), rgba(139,92,246,0.08)); border: 1px solid rgba(0,255,255,0.15); border-radius: 12px; padding: 25px; margin-bottom: 20px;">
                     <h3 style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 8px;">⚡ Tus Automatizaciones</h3>
                     <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 15px;">Crea y gestiona automatizaciones para tus dispositivos conectados. Asigna tareas como reproducir música, dar likes, seguir cuentas y más.</p>
-                    <button class="btn btn-primary btn-sm" onclick="openModal('createAutomationModal')">+ Crear Automatización</button>
+                    <button class="btn btn-primary btn-sm admin-only" onclick="openModal('createAutomationModal')">+ Crear Automatización</button>
                 </div>
 
                 <!-- Lista de Automatizaciones -->
@@ -617,6 +617,11 @@
             const cg = document.getElementById('autoCommentGroup');
             if (cg) cg.style.display = this.value === 'social_comment' ? 'block' : 'none';
         });
+        // Ocultar elementos admin-only para usuarios normales
+        const u = JSON.parse(localStorage.getItem('poxai_user') || '{}');
+        if (u.role !== 'admin') {
+            document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
+        }
     </script>
 </body>
 </html>

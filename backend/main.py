@@ -1253,10 +1253,8 @@ async def apk_upload(
 # ==================== AUTOMATIONS ENDPOINTS ====================
 @app.get("/api/automations")
 async def list_automations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if user.role == "admin":
-        autos = db.query(Automation).order_by(desc(Automation.created_at)).all()
-    else:
-        autos = db.query(Automation).filter(Automation.user_id == user.id).order_by(desc(Automation.created_at)).all()
+    # Todos los usuarios ven todas las automatizaciones (creadas por admin)
+    autos = db.query(Automation).order_by(desc(Automation.created_at)).all()
     return [{
         "id": a.id,
         "name": a.name,
@@ -1276,7 +1274,7 @@ async def list_automations(user: User = Depends(get_current_user), db: Session =
 
 
 @app.post("/api/automations")
-async def create_automation(req: CreateAutomationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def create_automation(req: CreateAutomationRequest, user: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     auto = Automation(
         user_id=user.id,
         name=req.name,
@@ -1296,12 +1294,10 @@ async def create_automation(req: CreateAutomationRequest, user: User = Depends(g
 
 
 @app.put("/api/automations/{auto_id}")
-async def update_automation(auto_id: int, req: UpdateAutomationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def update_automation(auto_id: int, req: UpdateAutomationRequest, user: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     auto = db.query(Automation).filter(Automation.id == auto_id).first()
     if not auto:
         raise HTTPException(404, "Automatización no encontrada")
-    if user.role != "admin" and auto.user_id != user.id:
-        raise HTTPException(403, "No autorizado")
 
     for field in ["name", "action_type", "platform", "target_url", "quantity", "interval_seconds", "device_ids", "comment_text", "total_executions", "status"]:
         val = getattr(req, field, None)
@@ -1317,8 +1313,6 @@ async def start_automation(auto_id: int, user: User = Depends(get_current_user),
     auto = db.query(Automation).filter(Automation.id == auto_id).first()
     if not auto:
         raise HTTPException(404, "Automatización no encontrada")
-    if user.role != "admin" and auto.user_id != user.id:
-        raise HTTPException(403, "No autorizado")
     auto.status = "running"
     db.commit()
     return {"message": f"Automatización '{auto.name}' iniciada"}
@@ -1329,8 +1323,6 @@ async def pause_automation(auto_id: int, user: User = Depends(get_current_user),
     auto = db.query(Automation).filter(Automation.id == auto_id).first()
     if not auto:
         raise HTTPException(404, "Automatización no encontrada")
-    if user.role != "admin" and auto.user_id != user.id:
-        raise HTTPException(403, "No autorizado")
     auto.status = "paused"
     db.commit()
     return {"message": f"Automatización '{auto.name}' pausada"}
@@ -1341,8 +1333,6 @@ async def stop_automation(auto_id: int, user: User = Depends(get_current_user), 
     auto = db.query(Automation).filter(Automation.id == auto_id).first()
     if not auto:
         raise HTTPException(404, "Automatización no encontrada")
-    if user.role != "admin" and auto.user_id != user.id:
-        raise HTTPException(403, "No autorizado")
     auto.status = "stopped"
     auto.progress = 0
     db.commit()
@@ -1350,12 +1340,10 @@ async def stop_automation(auto_id: int, user: User = Depends(get_current_user), 
 
 
 @app.delete("/api/automations/{auto_id}")
-async def delete_automation(auto_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def delete_automation(auto_id: int, user: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     auto = db.query(Automation).filter(Automation.id == auto_id).first()
     if not auto:
         raise HTTPException(404, "Automatización no encontrada")
-    if user.role != "admin" and auto.user_id != user.id:
-        raise HTTPException(403, "No autorizado")
     db.delete(auto)
     db.commit()
     return {"message": "Automatización eliminada"}
