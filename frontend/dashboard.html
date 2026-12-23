@@ -391,22 +391,32 @@
                     <label>Tipo de Acción</label>
                     <select id="autoAction" required>
                         <option value="">Seleccionar...</option>
-                        <option value="likes">👍 Likes</option>
-                        <option value="followers">👥 Followers</option>
-                        <option value="views">👁️ Views</option>
-                        <option value="comments">💬 Comments</option>
-                        <option value="shares">🔄 Shares</option>
-                        <option value="streams">🎧 Streams</option>
-                        <option value="custom">⚙️ Personalizado</option>
+                        <option value="social_like">❤️ Like</option>
+                        <option value="social_follow">➕ Follow</option>
+                        <option value="social_view">👁️ View</option>
+                        <option value="social_comment">💬 Comentar</option>
+                        <option value="social_share">🔄 Compartir</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>URL Objetivo</label>
-                    <input type="text" id="autoTarget" placeholder="https://instagram.com/p/..." required>
+                    <label>URL Objetivo (opcional)</label>
+                    <input type="text" id="autoTarget" placeholder="https://instagram.com/p/...">
                 </div>
                 <div class="form-group">
-                    <label>Cantidad</label>
-                    <input type="number" id="autoQuantity" placeholder="1000" min="1" required>
+                    <label>Cantidad por ejecución</label>
+                    <input type="number" id="autoQuantity" placeholder="1" min="1" value="1">
+                </div>
+                <div class="form-group">
+                    <label>Intervalo (segundos entre ejecuciones)</label>
+                    <input type="number" id="autoInterval" placeholder="60" min="10" value="60">
+                </div>
+                <div class="form-group">
+                    <label>Total de ejecuciones (0 = infinito)</label>
+                    <input type="number" id="autoTotalExec" placeholder="0" min="0" value="0">
+                </div>
+                <div class="form-group" id="autoCommentGroup" style="display:none;">
+                    <label>Texto del comentario</label>
+                    <input type="text" id="autoComment" placeholder="Texto para comentar...">
                 </div>
                 <div class="form-group">
                     <label>Dispositivos a usar</label>
@@ -601,5 +611,12 @@
     </div>
 
     <script src="js/app.js"></script>
+    <script>
+        // Mostrar/ocultar campo comentario según acción
+        document.getElementById('autoAction')?.addEventListener('change', function() {
+            const cg = document.getElementById('autoCommentGroup');
+            if (cg) cg.style.display = this.value === 'social_comment' ? 'block' : 'none';
+        });
+    </script>
 </body>
 </html>

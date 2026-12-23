@@ -210,6 +210,28 @@ class ActivityLog(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+# ==================== AUTOMATIONS ====================
+class Automation(Base):
+    __tablename__ = "automations"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    name = Column(String(100), nullable=False)
+    action_type = Column(String(50), nullable=False)  # social_like, social_follow, social_comment, social_share, social_view
+    platform = Column(String(20), nullable=False)  # instagram, tiktok, facebook, youtube, twitter
+    target_url = Column(String(500), nullable=True)
+    quantity = Column(Integer, default=1)  # cantidad por ejecución
+    interval_seconds = Column(Integer, default=60)  # intervalo entre ejecuciones
+    device_ids = Column(String(500), default="all")  # "all" o "1,2,3"
+    comment_text = Column(Text, nullable=True)  # texto para comentarios
+    status = Column(String(20), default="stopped")  # stopped, running, paused
+    progress = Column(Integer, default=0)  # ejecuciones completadas
+    total_executions = Column(Integer, default=0)  # total objetivo (0 = infinito)
+    last_executed = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")
+
+
 # ==================== APK RELEASES ====================
 class ApkRelease(Base):
     __tablename__ = "apk_releases"

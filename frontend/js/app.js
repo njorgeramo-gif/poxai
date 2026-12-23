@@ -299,11 +299,19 @@ async function loadOrders() {
 }
 
 // ==================== AUTOMATIZACIONES (MI FARM) ====================
-let automations = JSON.parse(localStorage.getItem('poxai_automations') || '[]');
+let automations = [];
 
-function loadAutomations() {
+async function loadAutomations() {
     const grid = document.getElementById('automationsGrid');
     if (!grid) return;
+    try {
+        const res = await fetch('/api/automations', { headers: { 'Authorization': `Bearer ${token}` } });
+        if (!res.ok) throw new Error('Error cargando');
+        automations = await res.json();
+    } catch(e) {
+        console.error('Error cargando automatizaciones:', e);
+        automations = [];
+    }
     if (automations.length === 0) {
         grid.innerHTML = `
             <div class="empty-state" style="padding: 30px; text-align: center; border: 1px dashed rgba(0,255,255,0.2); border-radius: 10px;">
@@ -313,61 +321,84 @@ function loadAutomations() {
             </div>`;
         return;
     }
-    grid.innerHTML = automations.map((a, idx) => `
+    const actionNames = {social_like:'Like',social_follow:'Follow',social_comment:'Comentar',social_share:'Compartir',social_view:'Ver'};
+    grid.innerHTML = automations.map(a => `
         <div class="automation-card" style="background: var(--card-bg); border: 1px solid rgba(0,255,255,0.1); border-radius: 10px; padding: 18px; margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                 <span style="color: var(--neon-cyan); font-family: 'Orbitron', sans-serif; font-size: 14px;">${a.name}</span>
-                <span class="badge badge-${a.status === 'running' ? 'online' : a.status === 'paused' ? 'warning' : 'offline'}" style="font-size: 10px; padding: 3px 8px;">
-                    ${a.status === 'running' ? '▶ ACTIVA' : a.status === 'paused' ? '⏸ PAUSADA' : '⏹ DETENIDA'}
+                <span class="badge badge-${a.status === 'running' ? 'online' : a.status === 'paused' ? 'warning' : a.status === 'completed' ? 'online' : 'offline'}" style="font-size: 10px; padding: 3px 8px;">
+                    ${a.status === 'running' ? '▶ ACTIVA' : a.status === 'paused' ? '⏸ PAUSADA' : a.status === 'completed' ? '✅ COMPLETADA' : '⏹ DETENIDA'}
                 </span>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
                 <div>🎯 Plataforma: <span style="color: var(--text-primary)">${a.platform}</span></div>
-                <div>⚡ Acción: <span style="color: var(--text-primary)">${a.action}</span></div>
-                <div>🔢 Cantidad: <span style="color: var(--neon-green)">${a.quantity}</span></div>
-                <div>📱 Dispositivos: <span style="color: var(--text-primary)">${a.devices}</span></div>
+                <div>⚡ Acción: <span style="color: var(--text-primary)">${actionNames[a.action_type] || a.action_type}</span></div>
+                <div>🔢 Cantidad/ejecución: <span style="color: var(--neon-green)">${a.quantity}</span></div>
+                <div>⏱️ Intervalo: <span style="color: var(--text-primary)">${a.interval_seconds}s</span></div>
+                <div>📱 Dispositivos: <span style="color: var(--text-primary)">${a.device_ids === 'all' ? 'Todos' : a.device_ids}</span></div>
+                <div>📊 Progreso: <span style="color: var(--neon-green)">${a.progress}${a.total_executions > 0 ? '/' + a.total_executions : '/∞'}</span></div>
             </div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">🔗 ${a.target}</div>
-            <div style="display: flex; gap: 8px;">
-                ${a.status !== 'running' ? `<button class="btn btn-sm btn-green" onclick="toggleAutomation(${idx}, 'running')">▶ Iniciar</button>` : ''}
-                ${a.status === 'running' ? `<button class="btn btn-sm btn-primary" onclick="toggleAutomation(${idx}, 'paused')">⏸ Pausar</button>` : ''}
-                <button class="btn btn-sm btn-red" onclick="deleteAutomation(${idx})">🗑️ Eliminar</button>
+            ${a.target_url ? `<div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">🔗 ${a.target_url}</div>` : ''}
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                ${a.status !== 'running' ? `<button class="btn btn-sm btn-green" onclick="startAutomation(${a.id})">▶ Iniciar</button>` : ''}
+                ${a.status === 'running' ? `<button class="btn btn-sm btn-primary" onclick="pauseAutomation(${a.id})">⏸ Pausar</button>` : ''}
+                ${a.status !== 'stopped' ? `<button class="btn btn-sm" style="background:#ff5722;" onclick="stopAutomation(${a.id})">⏹ Detener</button>` : ''}
+                <button class="btn btn-sm btn-red" onclick="deleteAutomation(${a.id})">🗑️ Eliminar</button>
             </div>
         </div>
     `).join('');
 }
 
-function submitAutomation(e) {
+async function submitAutomation(e) {
     e.preventDefault();
-    const auto = {
+    const data = {
         name: document.getElementById('autoName').value,
         platform: document.getElementById('autoPlatform').value,
-        action: document.getElementById('autoAction').value,
-        target: document.getElementById('autoTarget').value,
-        quantity: document.getElementById('autoQuantity').value,
-        devices: document.getElementById('autoDevices').value === 'all' ? 'Todos' : document.getElementById('autoDevices').value,
-        status: 'stopped',
-        created: new Date().toISOString()
+        action_type: document.getElementById('autoAction').value,
+        target_url: document.getElementById('autoTarget').value || null,
+        quantity: parseInt(document.getElementById('autoQuantity').value) || 1,
+        interval_seconds: parseInt(document.getElementById('autoInterval')?.value) || 60,
+        device_ids: document.getElementById('autoDevices').value || 'all',
+        total_executions: parseInt(document.getElementById('autoTotalExec')?.value) || 0,
+        comment_text: document.getElementById('autoComment')?.value || null
     };
-    automations.push(auto);
-    localStorage.setItem('poxai_automations', JSON.stringify(automations));
-    toast('Automatización creada', 'success');
-    closeModal('createAutomationModal');
-    e.target.reset();
+    try {
+        const res = await fetch('/api/automations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error('Error creando');
+        toast('Automatización creada', 'success');
+        closeModal('createAutomationModal');
+        e.target.reset();
+        loadAutomations();
+    } catch(e) {
+        toast('Error al crear automatización', 'error');
+    }
+}
+
+async function startAutomation(id) {
+    await fetch(`/api/automations/${id}/start`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    toast('Automatización iniciada', 'success');
     loadAutomations();
 }
 
-function toggleAutomation(idx, status) {
-    automations[idx].status = status;
-    localStorage.setItem('poxai_automations', JSON.stringify(automations));
-    toast(`Automatización ${status === 'running' ? 'iniciada' : 'pausada'}`, 'success');
+async function pauseAutomation(id) {
+    await fetch(`/api/automations/${id}/pause`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    toast('Automatización pausada', 'success');
     loadAutomations();
 }
 
-function deleteAutomation(idx) {
+async function stopAutomation(id) {
+    await fetch(`/api/automations/${id}/stop`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    toast('Automatización detenida', 'success');
+    loadAutomations();
+}
+
+async function deleteAutomation(id) {
     if (!confirm('¿Eliminar esta automatización?')) return;
-    automations.splice(idx, 1);
-    localStorage.setItem('poxai_automations', JSON.stringify(automations));
+    await fetch(`/api/automations/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
     toast('Automatización eliminada', 'success');
     loadAutomations();
 }

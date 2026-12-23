@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from models import (
     init_db, get_db, User, Service, Order, Device, DeviceTask,
     MarketplaceListing, MarketplaceRental, Transaction, ActivityLog,
-    ApkRelease, OrderStatus, DeviceStatus, MarketplaceStatus
+    ApkRelease, Automation, OrderStatus, DeviceStatus, MarketplaceStatus
 )
 from auth import (
     hash_password, verify_password, create_token, generate_api_key,
@@ -90,6 +90,29 @@ class AdminCreateUserRequest(BaseModel):
     password: str
     role: str = "user"
     balance: float = 0.0
+
+class CreateAutomationRequest(BaseModel):
+    name: str
+    action_type: str  # social_like, social_follow, social_comment, social_share, social_view
+    platform: str
+    target_url: Optional[str] = None
+    quantity: int = 1
+    interval_seconds: int = 60
+    device_ids: str = "all"
+    comment_text: Optional[str] = None
+    total_executions: int = 0  # 0 = infinito
+
+class UpdateAutomationRequest(BaseModel):
+    name: Optional[str] = None
+    action_type: Optional[str] = None
+    platform: Optional[str] = None
+    target_url: Optional[str] = None
+    quantity: Optional[int] = None
+    interval_seconds: Optional[int] = None
+    device_ids: Optional[str] = None
+    comment_text: Optional[str] = None
+    total_executions: Optional[int] = None
+    status: Optional[str] = None
 
 
 # ==================== WEBSOCKET MANAGERS ====================
@@ -208,6 +231,89 @@ chat_manager = ChatManager()
 
 
 # ==================== STARTUP ====================
+# ==================== AUTOMATION SCHEDULER ====================
+async def automation_scheduler():
+    """Background task que ejecuta automatizaciones activas"""
+    print("[SCHEDULER] Motor de automatizaciones iniciado")
+    while True:
+        try:
+            db = next(get_db())
+            active_autos = db.query(Automation).filter(Automation.status == "running").all()
+
+            for auto in active_autos:
+                now = datetime.utcnow()
+
+                # Verificar si ya es hora de ejecutar
+                if auto.last_executed:
+                    elapsed = (now - auto.last_executed).total_seconds()
+                    if elapsed < auto.interval_seconds:
+                        continue
+
+                # Verificar si ya completó el total
+                if auto.total_executions > 0 and auto.progress >= auto.total_executions:
+                    auto.status = "completed"
+                    db.commit()
+                    print(f"[SCHEDULER] Automatización '{auto.name}' completada ({auto.progress}/{auto.total_executions})")
+                    continue
+
+                # Obtener dispositivos objetivo
+                if auto.device_ids == "all":
+                    devices = db.query(Device).filter(Device.owner_id == auto.user_id).all()
+                else:
+                    device_id_list = [int(d) for d in auto.device_ids.split(",") if d.strip()]
+                    devices = db.query(Device).filter(
+                        Device.id.in_(device_id_list),
+                        Device.owner_id == auto.user_id
+                    ).all()
+
+                # Enviar tarea a cada dispositivo online
+                sent_count = 0
+                for device in devices:
+                    if not device_manager.is_online(device.id):
+                        continue
+
+                    task_params = {"platform": auto.platform}
+                    if auto.target_url:
+                        task_params["target_url"] = auto.target_url
+                    if auto.comment_text and auto.action_type == "social_comment":
+                        task_params["comment_text"] = auto.comment_text
+                    task_params["quantity"] = auto.quantity
+
+                    # Registrar la tarea en DB
+                    task = DeviceTask(
+                        device_id=device.id,
+                        task_type=auto.action_type,
+                        platform=auto.platform,
+                        parameters=json.dumps(task_params)
+                    )
+                    db.add(task)
+                    db.commit()
+                    db.refresh(task)
+
+                    # Enviar por WebSocket
+                    success = await device_manager.send_task(device.id, {
+                        "type": "task",
+                        "action": auto.action_type,
+                        "task_id": task.id,
+                        "params": task_params
+                    })
+
+                    if success:
+                        sent_count += 1
+                        print(f"[SCHEDULER] Tarea '{auto.action_type}' enviada a device {device.id} (auto: {auto.name})")
+
+                if sent_count > 0:
+                    auto.progress += 1
+                    auto.last_executed = now
+                    db.commit()
+
+            db.close()
+        except Exception as e:
+            print(f"[SCHEDULER] Error: {e}")
+
+        await asyncio.sleep(5)  # Revisar cada 5 segundos
+
+
 @app.on_event("startup")
 async def startup():
     init_db()
@@ -250,6 +356,10 @@ async def startup():
         db.commit()
         print(f"[PoxAI] {len(sample_services)} servicios de ejemplo creados")
     db.close()
+
+    # Iniciar motor de automatizaciones
+    asyncio.create_task(automation_scheduler())
+    print("[PoxAI] Motor de automatizaciones iniciado")
 
 
 # ==================== AUTH ENDPOINTS ====================
@@ -1138,6 +1248,118 @@ async def apk_upload(
             pass
 
     return {"message": f"APK v{version_name} subida correctamente", "version_code": version_code, "size": len(apk_data)}
+
+
+# ==================== AUTOMATIONS ENDPOINTS ====================
+@app.get("/api/automations")
+async def list_automations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role == "admin":
+        autos = db.query(Automation).order_by(desc(Automation.created_at)).all()
+    else:
+        autos = db.query(Automation).filter(Automation.user_id == user.id).order_by(desc(Automation.created_at)).all()
+    return [{
+        "id": a.id,
+        "name": a.name,
+        "action_type": a.action_type,
+        "platform": a.platform,
+        "target_url": a.target_url,
+        "quantity": a.quantity,
+        "interval_seconds": a.interval_seconds,
+        "device_ids": a.device_ids,
+        "comment_text": a.comment_text,
+        "status": a.status,
+        "progress": a.progress,
+        "total_executions": a.total_executions,
+        "last_executed": a.last_executed.isoformat() if a.last_executed else None,
+        "created_at": a.created_at.isoformat() if a.created_at else None
+    } for a in autos]
+
+
+@app.post("/api/automations")
+async def create_automation(req: CreateAutomationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    auto = Automation(
+        user_id=user.id,
+        name=req.name,
+        action_type=req.action_type,
+        platform=req.platform,
+        target_url=req.target_url,
+        quantity=req.quantity,
+        interval_seconds=req.interval_seconds,
+        device_ids=req.device_ids,
+        comment_text=req.comment_text,
+        total_executions=req.total_executions
+    )
+    db.add(auto)
+    db.commit()
+    db.refresh(auto)
+    return {"id": auto.id, "message": "Automatización creada"}
+
+
+@app.put("/api/automations/{auto_id}")
+async def update_automation(auto_id: int, req: UpdateAutomationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    auto = db.query(Automation).filter(Automation.id == auto_id).first()
+    if not auto:
+        raise HTTPException(404, "Automatización no encontrada")
+    if user.role != "admin" and auto.user_id != user.id:
+        raise HTTPException(403, "No autorizado")
+
+    for field in ["name", "action_type", "platform", "target_url", "quantity", "interval_seconds", "device_ids", "comment_text", "total_executions", "status"]:
+        val = getattr(req, field, None)
+        if val is not None:
+            setattr(auto, field, val)
+
+    db.commit()
+    return {"message": "Automatización actualizada"}
+
+
+@app.post("/api/automations/{auto_id}/start")
+async def start_automation(auto_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    auto = db.query(Automation).filter(Automation.id == auto_id).first()
+    if not auto:
+        raise HTTPException(404, "Automatización no encontrada")
+    if user.role != "admin" and auto.user_id != user.id:
+        raise HTTPException(403, "No autorizado")
+    auto.status = "running"
+    db.commit()
+    return {"message": f"Automatización '{auto.name}' iniciada"}
+
+
+@app.post("/api/automations/{auto_id}/pause")
+async def pause_automation(auto_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    auto = db.query(Automation).filter(Automation.id == auto_id).first()
+    if not auto:
+        raise HTTPException(404, "Automatización no encontrada")
+    if user.role != "admin" and auto.user_id != user.id:
+        raise HTTPException(403, "No autorizado")
+    auto.status = "paused"
+    db.commit()
+    return {"message": f"Automatización '{auto.name}' pausada"}
+
+
+@app.post("/api/automations/{auto_id}/stop")
+async def stop_automation(auto_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    auto = db.query(Automation).filter(Automation.id == auto_id).first()
+    if not auto:
+        raise HTTPException(404, "Automatización no encontrada")
+    if user.role != "admin" and auto.user_id != user.id:
+        raise HTTPException(403, "No autorizado")
+    auto.status = "stopped"
+    auto.progress = 0
+    db.commit()
+    return {"message": f"Automatización '{auto.name}' detenida"}
+
+
+@app.delete("/api/automations/{auto_id}")
+async def delete_automation(auto_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    auto = db.query(Automation).filter(Automation.id == auto_id).first()
+    if not auto:
+        raise HTTPException(404, "Automatización no encontrada")
+    if user.role != "admin" and auto.user_id != user.id:
+        raise HTTPException(403, "No autorizado")
+    db.delete(auto)
+    db.commit()
+    return {"message": "Automatización eliminada"}
+
 
 # ==================== STATIC FILES ====================
 _frontend_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend")
