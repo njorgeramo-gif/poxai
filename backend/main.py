@@ -319,6 +319,24 @@ async def automation_scheduler():
 @app.on_event("startup")
 async def startup():
     init_db()
+    # Migración: crear tabla automations si no existe
+    from sqlalchemy import text, inspect
+    from models import engine
+    inspector = inspect(engine)
+    existing_tables = inspector.get_table_names()
+    if "automations" not in existing_tables:
+        from models import Base
+        Automation.__table__.create(engine, checkfirst=True)
+        print("[PoxAI] Tabla 'automations' creada")
+    else:
+        # Verificar si falta la columna assigned_user_id
+        columns = [c["name"] for c in inspector.get_columns("automations")]
+        if "assigned_user_id" not in columns:
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE automations ADD COLUMN assigned_user_id INTEGER REFERENCES users(id)"))
+                conn.commit()
+            print("[PoxAI] Columna 'assigned_user_id' agregada a automations")
+
     db = next(get_db())
     admin = db.query(User).filter(User.username == ADMIN_USER).first()
     if not admin:
